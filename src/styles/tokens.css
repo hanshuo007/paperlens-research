@@ -1,0 +1,99 @@
+:root {
+  /* Alabaster Scientific Editorial (Light) */
+  --bg: #f4f7f6;
+  --bg-elevated: #eef4f2;
+  --surface: #ffffff;
+  --surface-soft: #f7faf9;
+  --glass: rgba(255, 255, 255, 0.78);
+  --glass-strong: rgba(255, 255, 255, 0.92);
+  --glass-border: rgba(20, 46, 44, 0.09);
+
+  --ink: #102026;
+  --ink-secondary: #2d424b;
+  --muted: #586e77;
+  --faint: #788c94;
+
+  --brand: #007c67;
+  --brand-hover: #006655;
+  --brand-bright: #0ea487;
+  --brand-soft: #e3f5ef;
+  --brand-glow: rgba(0, 124, 103, 0.18);
+  --accent-violet: #5a4fcf;
+  --accent-amber: #c47a16;
+  --accent-rose: #c73c58;
+  --accent-cyan: #0b7ea8;
+
+  --stroke: rgba(16, 32, 38, 0.1);
+  --stroke-strong: rgba(16, 32, 38, 0.18);
+  --divider: rgba(16, 32, 38, 0.07);
+
+  --hero-gradient: radial-gradient(circle at 20% 20%, rgba(14, 164, 135, 0.13), transparent 45%),
+    radial-gradient(circle at 82% 28%, rgba(90, 79, 207, 0.08), transparent 40%),
+    radial-gradient(circle at 50% 85%, rgba(11, 126, 168, 0.08), transparent 45%);
+
+  --shadow-xs: 0 1px 2px rgba(16, 32, 38, 0.05);
+  --shadow-sm: 0 6px 18px -6px rgba(16, 32, 38, 0.08), 0 1px 3px rgba(16, 32, 38, 0.05);
+  --shadow-md: 0 18px 42px -12px rgba(16, 32, 38, 0.12), 0 4px 14px -4px rgba(16, 32, 38, 0.06);
+  --shadow-lg: 0 28px 70px -18px rgba(0, 62, 52, 0.18), 0 8px 24px -8px rgba(16, 32, 38, 0.08);
+  --shadow-search: 0 24px 60px -14px rgba(0, 90, 76, 0.16), 0 4px 16px rgba(16, 32, 38, 0.05);
+
+  --radius-sm: 10px;
+  --radius-md: 16px;
+  --radius-lg: 22px;
+  --radius-xl: 28px;
+  --radius-pill: 999px;
+
+  --font-sans: 'Inter', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans SC', system-ui, -apple-system, sans-serif;
+  --font-serif: 'Instrument Serif', 'Songti SC', 'Noto Serif SC', Georgia, serif;
+  --font-mono: 'JetBrains Mono', 'Cascadia Code', ui-monospace, SFMono-Regular, monospace;
+
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+
+  --nav-h: 64px;
+  --max-w: 1280px;
+
+  color-scheme: light;
+}
+
+:root[data-theme='dark'] {
+  /* Deep Space Obsidian Glassmorphism (Dark) */
+  --bg: #080d10;
+  --bg-elevated: #0d151a;
+  --surface: #111b21;
+  --surface-soft: #152229;
+  --glass: rgba(15, 24, 30, 0.72);
+  --glass-strong: rgba(17, 27, 33, 0.9);
+  --glass-border: rgba(115, 232, 204, 0.14);
+
+  --ink: #eef6f7;
+  --ink-secondary: #cddce0;
+  --muted: #8ea5ae;
+  --faint: #677f88;
+
+  --brand: #4ee2be;
+  --brand-hover: #70ecd0;
+  --brand-bright: #5ff0cd;
+  --brand-soft: rgba(78, 226, 190, 0.12);
+  --brand-glow: rgba(78, 226, 190, 0.24);
+  --accent-violet: #9e93ff;
+  --accent-amber: #f2b453;
+  --accent-rose: #ff7a94;
+  --accent-cyan: #57c8f2;
+
+  --stroke: rgba(205, 220, 224, 0.1);
+  --stroke-strong: rgba(205, 220, 224, 0.2);
+  --divider: rgba(205, 220, 224, 0.07);
+
+  --hero-gradient: radial-gradient(circle at 22% 18%, rgba(78, 226, 190, 0.14), transparent 45%),
+    radial-gradient(circle at 80% 24%, rgba(158, 147, 255, 0.12), transparent 42%),
+    radial-gradient(circle at 50% 88%, rgba(87, 200, 242, 0.08), transparent 48%);
+
+  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.45);
+  --shadow-sm: 0 8px 22px -6px rgba(0, 0, 0, 0.55);
+  --shadow-md: 0 20px 48px -12px rgba(0, 0, 0, 0.65);
+  --shadow-lg: 0 32px 84px -18px rgba(0, 0, 0, 0.78), 0 0 40px -12px rgba(78, 226, 190, 0.12);
+  --shadow-search: 0 26px 70px -12px rgba(0, 0, 0, 0.75), 0 0 0 1px rgba(78, 226, 190, 0.16), 0 0 46px -14px rgba(78, 226, 190, 0.22);
+
+  color-scheme: dark;
+}

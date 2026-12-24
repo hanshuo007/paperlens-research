@@ -1,0 +1,503 @@
+/* Interactive Principle Labs (Distill.pub style) */
+.lab-shell {
+  border-radius: var(--radius-xl);
+  background: var(--surface);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--shadow-md);
+  overflow: hidden;
+}
+
+.lab-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 16px 22px;
+  background: linear-gradient(90deg, var(--brand-soft) 0%, transparent 70%);
+  border-bottom: 1px solid var(--divider);
+}
+
+.lab-title-group {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.lab-icon-box {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: var(--brand);
+  color: #fff;
+  display: grid;
+  place-items: center;
+}
+
+:root[data-theme='dark'] .lab-icon-box {
+  color: #05201b;
+}
+
+.lab-topbar h4 {
+  margin: 0;
+  font-size: 0.98rem;
+  font-weight: 750;
+}
+
+.lab-topbar p {
+  margin: 0;
+  font-size: 0.76rem;
+  color: var(--muted);
+}
+
+.lab-body {
+  padding: 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.lab-controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 14px 20px;
+  padding: 12px 16px;
+  border-radius: var(--radius-md);
+  background: var(--bg);
+  border: 1px solid var(--divider);
+}
+
+.lab-ctrl-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.8rem;
+  color: var(--ink-secondary);
+}
+
+.lab-ctrl-group label {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.lab-ctrl-group input[type='range'] {
+  accent-color: var(--brand);
+  cursor: pointer;
+}
+
+.lab-pill-group {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.lab-pill {
+  padding: 4px 10px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--stroke);
+  background: var(--surface);
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--muted);
+  transition: all 0.16s;
+}
+
+.lab-pill:hover {
+  border-color: var(--brand);
+  color: var(--brand);
+}
+
+.lab-pill.is-active {
+  background: var(--brand);
+  border-color: var(--brand);
+  color: #fff;
+  font-weight: 600;
+}
+
+:root[data-theme='dark'] .lab-pill.is-active {
+  color: #05201b;
+}
+
+.lab-caption {
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: var(--surface-soft);
+  border-left: 3px solid var(--brand);
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+/* 1. Attention Matrix & Token Beams */
+.attn-layout {
+  display: grid;
+  grid-template-columns: 1.15fr 1fr;
+  gap: 20px;
+  align-items: center;
+}
+
+.attn-beams-stage {
+  padding: 18px 14px;
+  border-radius: var(--radius-md);
+  background: var(--bg);
+  border: 1px solid var(--divider);
+  overflow-x: auto;
+}
+
+.attn-token-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.attn-token {
+  min-width: 48px;
+  padding: 7px 9px;
+  border-radius: 10px;
+  border: 1.5px solid var(--stroke);
+  background: var(--surface);
+  font-size: 0.82rem;
+  font-weight: 600;
+  text-align: center;
+  transition: all 0.18s;
+  cursor: pointer;
+}
+
+.attn-token.is-source {
+  border-color: var(--brand);
+  background: var(--brand);
+  color: #fff;
+  transform: translateY(-2px);
+}
+
+:root[data-theme='dark'] .attn-token.is-source {
+  color: #05201b;
+}
+
+.attn-token.is-target {
+  border-color: var(--brand);
+}
+
+.attn-matrix {
+  display: grid;
+  gap: 4px;
+  padding: 12px;
+  border-radius: var(--radius-md);
+  background: var(--bg);
+  border: 1px solid var(--divider);
+}
+
+.attn-cell {
+  aspect-ratio: 1;
+  border-radius: 6px;
+  display: grid;
+  place-items: center;
+  font-family: var(--font-mono);
+  font-size: 0.65rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform 0.12s;
+  border: 1px solid transparent;
+}
+
+.attn-cell:hover {
+  transform: scale(1.08);
+  border-color: var(--ink);
+}
+
+.attn-cell.is-highlighted {
+  border-color: var(--brand);
+}
+
+/* 2. Diffusion Canvas */
+.diff-layout {
+  display: grid;
+  grid-template-columns: 280px minmax(0, 1fr);
+  gap: 20px;
+  align-items: center;
+}
+
+.diff-canvas-wrap {
+  position: relative;
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  border: 1px solid var(--stroke);
+  background: #0a1216;
+  aspect-ratio: 1;
+}
+
+.diff-canvas-wrap canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.diff-stats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.diff-stat {
+  padding: 10px 12px;
+  border-radius: 11px;
+  background: var(--bg);
+  border: 1px solid var(--divider);
+}
+
+.diff-stat-val {
+  font-family: var(--font-mono);
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--brand);
+}
+
+.diff-stat-lbl {
+  font-size: 0.72rem;
+  color: var(--faint);
+}
+
+/* 3. Residual Gradient Flow */
+.grad-chart {
+  padding: 18px 16px;
+  border-radius: var(--radius-md);
+  background: var(--bg);
+  border: 1px solid var(--divider);
+}
+
+/* 4. RAG Retrieval */
+.rag-flow {
+  display: grid;
+  grid-template-columns: 1fr 1.15fr;
+  gap: 16px;
+}
+
+.rag-chunk {
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--stroke);
+  background: var(--bg);
+  margin-bottom: 8px;
+  transition: all 0.2s;
+}
+
+.rag-chunk.is-retrieved {
+  border-color: var(--brand);
+  background: var(--brand-soft);
+}
+
+.rag-chunk-head {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.74rem;
+  font-weight: 700;
+  margin-bottom: 4px;
+}
+
+.rag-sim-bar {
+  height: 5px;
+  border-radius: 99px;
+  background: var(--stroke);
+  margin-top: 7px;
+  overflow: hidden;
+}
+
+.rag-sim-fill {
+  height: 100%;
+  border-radius: 99px;
+  background: var(--brand);
+  transition: width 0.3s;
+}
+
+.rag-answer-box {
+  padding: 18px;
+  border-radius: var(--radius-md);
+  background: var(--bg);
+  border: 1px solid var(--stroke);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.rag-cite-badge {
+  display: inline-block;
+  padding: 0 5px;
+  margin: 0 2px;
+  border-radius: 5px;
+  background: var(--brand);
+  color: #fff;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+:root[data-theme='dark'] .rag-cite-badge {
+  color: #05201b;
+}
+
+.rag-warn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 12px;
+  border-radius: 9px;
+  background: rgba(199, 60, 88, 0.12);
+  color: var(--accent-rose);
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+/* 5. LoRA / Systems VRAM */
+.vram-compare {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.vram-row {
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: var(--bg);
+  border: 1px solid var(--divider);
+}
+
+.vram-row-head {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.84rem;
+  font-weight: 650;
+  margin-bottom: 8px;
+}
+
+.vram-track {
+  height: 22px;
+  border-radius: 8px;
+  background: var(--surface-soft);
+  border: 1px solid var(--stroke);
+  display: flex;
+  overflow: hidden;
+}
+
+.vram-seg {
+  height: 100%;
+  transition: width 0.35s var(--ease-out);
+}
+
+.vram-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+
+.vram-dot {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 3px;
+  margin-right: 5px;
+}
+
+/* 6. CLIP Similarity Matrix */
+.clip-layout {
+  display: grid;
+  grid-template-columns: 1.25fr 1fr;
+  gap: 18px;
+  align-items: center;
+}
+
+.clip-matrix {
+  display: grid;
+  grid-template-columns: 96px repeat(4, 1fr);
+  gap: 6px;
+  align-items: center;
+}
+
+.clip-cell {
+  height: 46px;
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  font-family: var(--font-mono);
+  font-size: 0.76rem;
+  font-weight: 700;
+  border: 1px solid transparent;
+  cursor: pointer;
+  transition: transform 0.14s;
+}
+
+.clip-cell:hover {
+  transform: scale(1.05);
+}
+
+/* 7. RL Reasoning */
+.rl-layout {
+  display: grid;
+  grid-template-columns: 1.1fr 1fr;
+  gap: 18px;
+}
+
+.think-card {
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--bg);
+  border: 1px solid var(--stroke);
+  margin-bottom: 8px;
+}
+
+.think-card.is-best {
+  border-color: var(--brand);
+  background: var(--brand-soft);
+}
+
+.think-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.8rem;
+  font-weight: 700;
+  margin-bottom: 6px;
+}
+
+.think-steps {
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  line-height: 1.55;
+  color: var(--ink-secondary);
+}
+
+/* Anatomy fallback lab */
+.anatomy-flow {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.anatomy-card {
+  padding: 16px;
+  border-radius: 14px;
+  border: 1.5px solid var(--stroke);
+  background: var(--bg);
+  text-align: left;
+  transition: all 0.2s;
+  cursor: pointer;
+}
+
+.anatomy-card.is-active {
+  border-color: var(--brand);
+  background: var(--brand-soft);
+}
+
+@media (max-width: 900px) {
+  .attn-layout,
+  .diff-layout,
+  .rag-flow,
+  .clip-layout,
+  .rl-layout,
+  .anatomy-flow {
+    grid-template-columns: 1fr;
+  }
+}
