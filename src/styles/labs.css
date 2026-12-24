@@ -14,7 +14,7 @@
   flex-wrap: wrap;
   gap: 12px;
   padding: 16px 22px;
-  background: linear-gradient(90deg, var(--brand-soft) 0%, transparent 70%);
+  background: var(--surface-soft);
   border-bottom: 1px solid var(--divider);
 }
 
@@ -116,7 +116,7 @@
 }
 
 :root[data-theme='dark'] .lab-pill.is-active {
-  color: #05201b;
+  color: #0c1020;
 }
 
 .lab-caption {
@@ -172,7 +172,7 @@
 }
 
 :root[data-theme='dark'] .attn-token.is-source {
-  color: #05201b;
+  color: #0c1020;
 }
 
 .attn-token.is-target {
@@ -334,7 +334,7 @@
 }
 
 :root[data-theme='dark'] .rag-cite-badge {
-  color: #05201b;
+  color: #0c1020;
 }
 
 .rag-warn {

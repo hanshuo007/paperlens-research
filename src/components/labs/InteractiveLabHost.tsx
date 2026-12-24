@@ -1,4 +1,3 @@
-import { Sparkles } from 'lucide-react';
 import { useState } from 'react';
 import type { Paper } from '../../types/paper';
 import { AttentionLab } from './AttentionLab';
@@ -10,14 +9,14 @@ import { ResidualLab } from './ResidualLab';
 import { RlReasoningLab } from './RlReasoningLab';
 
 const LAB_TITLES: Record<Paper['labType'], { title: string; subtitle: string }> = {
-  attention: { title: '多头自注意力矩阵实验室', subtitle: '实时调节温度 τ 与不同注意力头，直观感受词元间路由' },
-  diffusion: { title: '扩散去噪轨迹实时画布', subtitle: '拖动时间步 t 或播放动画，见证纯高斯噪声凝结出语义结构' },
-  residual: { title: '深层梯度流直通模拟器', subtitle: '切换残差跳连并调整网络深度，对比梯度消失与恒等高速公路' },
-  rag: { title: 'RAG 检索增强幻觉控制室', subtitle: '调整 Top-K 与相似度阈值，观察证据切片如何消除模型瞎编' },
-  'lora-systems': { title: '显存与参数效率对比实验室', subtitle: '交互配置模型规模、LoRA 秩与 FlashAttention 算子开关' },
-  clip: { title: '图文对比对齐矩阵实验室', subtitle: '调节温度系数 τ，直观体验跨模态共享空间零样本匹配' },
-  'rl-reasoning': { title: '策略裁剪与 <think> 推理实验室', subtitle: '实时拖动优势值 A 与裁剪阈值 ε，探索组内相对奖励机制' },
-  anatomy: { title: '交互式论文结构拆解器', subtitle: '逐段点击了解问题、核心方法与实证评估的递进关系' },
+  attention: { title: '多头自注意力矩阵', subtitle: '调节温度 τ 与注意力头，观察词元间的权重路由' },
+  diffusion: { title: '扩散去噪轨迹画布', subtitle: '拖动时间步 t 或播放动画，观察高斯噪声如何还原为结构' },
+  residual: { title: '深层梯度流模拟器', subtitle: '切换残差跳连与网络深度，对比梯度衰减差异' },
+  rag: { title: 'RAG 检索增强模拟', subtitle: '调整 Top-K 与相似度阈值，验证证据切片对幻觉的抑制' },
+  'lora-systems': { title: '显存与参数效率对比', subtitle: '配置模型规模、LoRA 秩与精度，对比显存占用' },
+  clip: { title: '图文对比对齐矩阵', subtitle: '调节温度系数 τ，观察跨模态零样本匹配分布' },
+  'rl-reasoning': { title: '策略裁剪与推理树', subtitle: '拖动优势值 A 与裁剪半径 ε，查看组内相对奖励机制' },
+  anatomy: { title: '论文结构拆解器', subtitle: '点击阶段卡片了解问题、方法与实验的递进关系' },
 };
 
 function AnatomyLab({ paper }: { paper: Paper }) {
@@ -76,16 +75,10 @@ export function InteractiveLabHost({ paper }: { paper: Paper }) {
   return (
     <div className="lab-shell">
       <div className="lab-topbar">
-        <div className="lab-title-group">
-          <div className="lab-icon-box">
-            <Sparkles size={17} />
-          </div>
-          <div>
-            <h4>{meta.title}</h4>
-            <p>{meta.subtitle}</p>
-          </div>
+        <div>
+          <h4>{meta.title}</h4>
+          <p>{meta.subtitle}</p>
         </div>
-        <span className="lab-badge">✦ 可动手操控</span>
       </div>
       {renderLab()}
       <div style={{ padding: '0 22px 18px' }}>

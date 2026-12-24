@@ -59,7 +59,7 @@ export function LoraSystemsLab() {
         </div>
 
         <button type="button" className={`lab-pill ${flashAttn ? 'is-active' : ''}`} onClick={() => setFlashAttn((v) => !v)}>
-          {flashAttn ? '⚡ FlashAttention 已开启' : '关闭 FlashAttention'}
+          {flashAttn ? 'FlashAttention 已开启' : '关闭 FlashAttention'}
         </button>
       </div>
 

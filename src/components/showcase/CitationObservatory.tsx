@@ -1,4 +1,3 @@
-import { BarChart3, TrendingUp } from 'lucide-react';
 import { useState } from 'react';
 import type { Paper } from '../../types/paper';
 
@@ -30,37 +29,27 @@ export function CitationObservatory({ paper }: { paper: Paper }) {
     <div className="sc-card" style={{ padding: 20 }}>
       <div className="cite-chart-header">
         <div>
-          <div style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--brand)', fontFamily: 'var(--font-mono)' }}>
-            CITATION OBSERVATORY
+          <div style={{ fontSize: '0.7rem', fontWeight: 600, color: 'var(--faint)', fontFamily: 'var(--font-mono)', letterSpacing: '0.06em' }}>
+            CITATIONS
           </div>
-          <h4 style={{ margin: '2px 0 0', fontSize: '1.02rem', fontWeight: 750 }}>近六年引用趋势</h4>
+          <h4 style={{ margin: '2px 0 0', fontSize: '1.02rem', fontWeight: 700 }}>近六年引用趋势</h4>
         </div>
         <div className="view-toggle">
-          <button
-            type="button"
-            className={chartType === 'area' ? 'is-active' : ''}
-            onClick={() => setChartType('area')}
-            title="面积曲线"
-          >
-            <TrendingUp size={14} />
+          <button type="button" className={chartType === 'area' ? 'is-active' : ''} onClick={() => setChartType('area')}>
+            曲线
           </button>
-          <button
-            type="button"
-            className={chartType === 'bar' ? 'is-active' : ''}
-            onClick={() => setChartType('bar')}
-            title="年度柱状"
-          >
-            <BarChart3 size={14} />
+          <button type="button" className={chartType === 'bar' ? 'is-active' : ''} onClick={() => setChartType('bar')}>
+            柱状
           </button>
         </div>
       </div>
 
-      <div style={{ background: 'var(--bg)', borderRadius: 14, border: '1px solid var(--divider)', padding: '10px 8px 6px' }}>
+      <div style={{ background: 'var(--bg)', borderRadius: 12, border: '1px solid var(--divider)', padding: '10px 8px 6px' }}>
         <svg viewBox="0 0 360 166" width="100%" height="186" aria-label="近六年引用趋势图">
           <defs>
             <linearGradient id="citeGrad" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="var(--brand)" stopOpacity="0.34" />
-              <stop offset="100%" stopColor="var(--brand)" stopOpacity="0.02" />
+              <stop offset="0%" stopColor="var(--brand)" stopOpacity="0.22" />
+              <stop offset="100%" stopColor="var(--brand)" stopOpacity="0.01" />
             </linearGradient>
           </defs>
           <line x1="20" y1="138" x2="342" y2="138" stroke="var(--stroke-strong)" strokeWidth="1" />
@@ -68,7 +57,7 @@ export function CitationObservatory({ paper }: { paper: Paper }) {
           {chartType === 'area' ? (
             <>
               <path d={areaPath} fill="url(#citeGrad)" />
-              <path d={linePath} fill="none" stroke="var(--brand)" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" />
+              <path d={linePath} fill="none" stroke="var(--brand)" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
               {coords.map((c, i) => (
                 <g key={c.year} style={{ cursor: 'pointer' }} onMouseEnter={() => setHoverIdx(i)}>
                   <line
@@ -78,15 +67,15 @@ export function CitationObservatory({ paper }: { paper: Paper }) {
                     y2="138"
                     stroke="var(--brand)"
                     strokeDasharray="3 3"
-                    opacity={hoverIdx === i ? 0.5 : 0}
+                    opacity={hoverIdx === i ? 0.45 : 0}
                   />
                   <circle
                     cx={c.x}
                     cy={c.y}
-                    r={hoverIdx === i ? 6 : 4}
+                    r={hoverIdx === i ? 5.5 : 3.5}
                     fill={hoverIdx === i ? 'var(--brand)' : 'var(--surface)'}
                     stroke="var(--brand)"
-                    strokeWidth="2.2"
+                    strokeWidth="2"
                   />
                   <text x={c.x} y="156" textAnchor="middle" fontSize="10" fill={hoverIdx === i ? 'var(--brand)' : 'var(--faint)'} fontFamily="var(--font-mono)" fontWeight={hoverIdx === i ? 700 : 400}>
                     {c.year}
@@ -104,9 +93,9 @@ export function CitationObservatory({ paper }: { paper: Paper }) {
                     y={138 - h}
                     width="32"
                     height={h}
-                    rx="6"
+                    rx="5"
                     fill="var(--brand)"
-                    opacity={hoverIdx === i ? 1 : 0.45}
+                    opacity={hoverIdx === i ? 0.95 : 0.35}
                     style={{ transition: 'opacity 0.18s' }}
                   />
                   <text x={c.x} y="156" textAnchor="middle" fontSize="10" fill={hoverIdx === i ? 'var(--brand)' : 'var(--faint)'} fontFamily="var(--font-mono)">
@@ -125,11 +114,11 @@ export function CitationObservatory({ paper }: { paper: Paper }) {
       <div className="cite-kpis">
         <div className="cite-kpi">
           <div className="cite-kpi-val">{paper.cites.toLocaleString()}</div>
-          <div className="cite-kpi-label">累计总引用</div>
+          <div className="cite-kpi-label">累计引用</div>
         </div>
         <div className="cite-kpi">
           <div className="cite-kpi-val">{YEARS[peakIdx]}</div>
-          <div className="cite-kpi-label">引用峰值年份</div>
+          <div className="cite-kpi-label">峰值年份</div>
         </div>
         <div className="cite-kpi">
           <div className="cite-kpi-val" style={{ color: 'var(--brand)' }}>

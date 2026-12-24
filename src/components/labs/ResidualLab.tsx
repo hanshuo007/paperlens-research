@@ -31,14 +31,14 @@ export function ResidualLab() {
               className={`lab-pill ${hasSkip ? 'is-active' : ''}`}
               onClick={() => setHasSkip(true)}
             >
-              ✓ 开启残差跳连 (+x)
+              开启残差跳连 (+x)
             </button>
             <button
               type="button"
               className={`lab-pill ${!hasSkip ? 'is-active' : ''}`}
               onClick={() => setHasSkip(false)}
             >
-              ✕ 普通串联网络 (Plain)
+              普通串联网络 (Plain)
             </button>
           </div>
         </div>

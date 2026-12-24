@@ -22,14 +22,14 @@ export function DiffusionLab() {
     const ctx = off.getContext('2d');
     if (!ctx) return;
 
-    // Draw a crisp geometric scientific emblem (orbital lotus / paper lens motif)
-    ctx.fillStyle = '#091418';
+    // Draw a crisp geometric orbital emblem aligned with Editorial Cobalt palette
+    ctx.fillStyle = '#0d1018';
     ctx.fillRect(0, 0, size, size);
 
     const grad = ctx.createRadialGradient(size / 2, size / 2, 10, size / 2, size / 2, 110);
-    grad.addColorStop(0, '#5ef2cc');
-    grad.addColorStop(0.55, '#0b7ea8');
-    grad.addColorStop(1, '#091418');
+    grad.addColorStop(0, '#a3bcff');
+    grad.addColorStop(0.55, '#2145d6');
+    grad.addColorStop(1, '#0d1018');
     ctx.fillStyle = grad;
     ctx.beginPath();
     ctx.arc(size / 2, size / 2, 92, 0, Math.PI * 2);

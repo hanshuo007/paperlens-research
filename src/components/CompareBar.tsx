@@ -1,4 +1,3 @@
-import { Scale, X } from 'lucide-react';
 import type { Paper } from '../types/paper';
 
 interface CompareBarProps {
@@ -23,7 +22,7 @@ export function CompareBar({ papers, onRemove, onClear, onOpen }: CompareBarProp
               {p.title.split(':')[0]}
             </span>
             <button type="button" onClick={() => onRemove(p.id)} aria-label={`移除 ${p.title}`}>
-              <X size={12} />
+              ×
             </button>
           </span>
         ))}
@@ -32,7 +31,7 @@ export function CompareBar({ papers, onRemove, onClear, onOpen }: CompareBarProp
         清空
       </button>
       <button type="button" className="btn-primary" style={{ padding: '7px 14px', fontSize: '0.8rem' }} onClick={onOpen}>
-        <Scale size={14} /> 开始对比
+        开始对比
       </button>
     </div>
   );

@@ -1,18 +1,4 @@
-import {
-  Bookmark,
-  BookOpen,
-  Clock,
-  Filter,
-  Globe,
-  Grid2x2,
-  List,
-  Loader2,
-  RotateCcw,
-  Scale,
-  Search,
-  Sparkles,
-  X,
-} from 'lucide-react';
+import { Loader2, Search, X } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { DomainBadge, ImpactRing } from '../components/DomainBadge';
 import { CATALOG_PAPERS, CATALOG_STATS } from '../data/catalog';
@@ -92,9 +78,7 @@ export function ExplorePage({
   const activeSource = mode === 'openalex' ? remotePapers : CATALOG_PAPERS;
 
   const results = useMemo(() => {
-    if (mode === 'openalex') {
-      return remotePapers;
-    }
+    if (mode === 'openalex') return remotePapers;
     return filterAndSortPapers(CATALOG_PAPERS, filters);
   }, [mode, remotePapers, filters]);
 
@@ -124,7 +108,6 @@ export function ExplorePage({
 
   return (
     <main className="explore-page anim-enter">
-      {/* Compact Sticky-like Search Bar */}
       <div className="explore-search-banner">
         <div className="explore-search-row">
           <form
@@ -134,12 +117,12 @@ export function ExplorePage({
               onNavigate({ page: 'explore', query: filters.query.trim(), mode });
             }}
           >
-            <Search size={18} color="var(--brand)" />
+            <Search size={17} color="var(--muted)" />
             <input
               type="search"
               value={filters.query}
               onChange={(e) => setFilters((prev) => ({ ...prev, query: e.target.value }))}
-              placeholder="搜索论文标题、作者、中文关键词或 arXiv ID..."
+              placeholder="搜索论文标题、作者、关键词或 arXiv ID"
               aria-label="搜索论文"
             />
             {filters.query && (
@@ -157,19 +140,11 @@ export function ExplorePage({
           </form>
 
           <div className="source-switch" role="tablist">
-            <button
-              type="button"
-              className={mode === 'local' ? 'is-active' : ''}
-              onClick={() => setMode('local')}
-            >
-              <Sparkles size={13} /> 精选交互库
+            <button type="button" className={mode === 'local' ? 'is-active' : ''} onClick={() => setMode('local')}>
+              精选库
             </button>
-            <button
-              type="button"
-              className={mode === 'openalex' ? 'is-active' : ''}
-              onClick={() => setMode('openalex')}
-            >
-              <Globe size={13} /> OpenAlex 全网
+            <button type="button" className={mode === 'openalex' ? 'is-active' : ''} onClick={() => setMode('openalex')}>
+              OpenAlex 全网
             </button>
           </div>
         </div>
@@ -191,25 +166,22 @@ export function ExplorePage({
           <span>
             {mode === 'openalex'
               ? '实时调用 OpenAlex 公共学术 API'
-              : `精选库 ${CATALOG_PAPERS.length} 篇，每篇均含交互式实验室与公式导读`}
+              : `精选 ${CATALOG_PAPERS.length} 篇`}
           </span>
         </div>
       </div>
 
       <div className="explore-layout">
-        {/* Left Facet Sidebar */}
         <aside className="explore-sidebar" aria-label="筛选条件">
           <div className="sidebar-head">
-            <h3>
-              <Filter size={15} color="var(--brand)" /> 筛选条件
-            </h3>
+            <h3>筛选条件</h3>
             <button
               type="button"
               className="btn-ghost"
               style={{ fontSize: '0.76rem', padding: '4px 8px' }}
               onClick={() => setFilters(DEFAULT_FILTERS(''))}
             >
-              <RotateCcw size={12} /> 重置
+              重置
             </button>
           </div>
 
@@ -239,7 +211,7 @@ export function ExplorePage({
           {mode === 'local' && (
             <>
               <div className="sidebar-section">
-                <div className="sidebar-section-title">发表年份分布</div>
+                <div className="sidebar-section-title">发表年份</div>
                 <div className="year-hist" aria-hidden="true">
                   {CATALOG_STATS.years.map((y) => {
                     const cnt = yearCounts[y] || 0;
@@ -305,7 +277,7 @@ export function ExplorePage({
                   value={filters.minCites}
                   onChange={(e) => setFilters((prev) => ({ ...prev, minCites: Number(e.target.value) }))}
                 >
-                  <option value={0}>不限引用量</option>
+                  <option value={0}>不限</option>
                   <option value={3000}>至少 3,000 次</option>
                   <option value={10000}>至少 10,000 次</option>
                   <option value={30000}>至少 30,000 次</option>
@@ -320,7 +292,7 @@ export function ExplorePage({
                       checked={filters.hasCode}
                       onChange={(e) => setFilters((prev) => ({ ...prev, hasCode: e.target.checked }))}
                     />
-                    仅看含开源代码的论文
+                    仅看含开源代码
                   </span>
                 </label>
               </div>
@@ -328,11 +300,10 @@ export function ExplorePage({
           )}
         </aside>
 
-        {/* Results Panel */}
         <section>
           <div className="explore-toolbar">
             <div className="explore-count">
-              <h2>{mode === 'openalex' ? 'OpenAlex 在线结果' : filters.query ? `“${filters.query}” 检索结果` : '全部精选论文'}</h2>
+              <h2>{mode === 'openalex' ? 'OpenAlex 结果' : filters.query ? `“${filters.query}”` : '全部论文'}</h2>
               <span>{loadingRemote ? '检索中…' : `共 ${results.length} 篇`}</span>
             </div>
 
@@ -340,7 +311,7 @@ export function ExplorePage({
               {mode === 'local' && (
                 <select
                   className="pl-select"
-                  style={{ width: 140 }}
+                  style={{ width: 132 }}
                   value={filters.sortBy}
                   onChange={(e) => setFilters((prev) => ({ ...prev, sortBy: e.target.value as SearchFilters['sortBy'] }))}
                   aria-label="排序方式"
@@ -356,11 +327,11 @@ export function ExplorePage({
               )}
 
               <div className="view-toggle">
-                <button type="button" className={view === 'list' ? 'is-active' : ''} onClick={() => setView('list')} title="列表视图">
-                  <List size={15} />
+                <button type="button" className={view === 'list' ? 'is-active' : ''} onClick={() => setView('list')}>
+                  列表
                 </button>
-                <button type="button" className={view === 'grid' ? 'is-active' : ''} onClick={() => setView('grid')} title="网格视图">
-                  <Grid2x2 size={15} />
+                <button type="button" className={view === 'grid' ? 'is-active' : ''} onClick={() => setView('grid')}>
+                  网格
                 </button>
               </div>
             </div>
@@ -368,28 +339,24 @@ export function ExplorePage({
 
           {loadingRemote ? (
             <div className="empty-state">
-              <Loader2 size={28} color="var(--brand)" className="spin" />
-              <div style={{ fontWeight: 650 }}>正在连接 OpenAlex 全球学术库检索…</div>
+              <Loader2 size={24} color="var(--brand)" className="spin" />
+              <div style={{ fontWeight: 600 }}>正在检索 OpenAlex…</div>
             </div>
           ) : remoteError ? (
             <div className="empty-state">
-              <div style={{ fontWeight: 700, color: 'var(--accent-rose)' }}>在线检索遇到网络问题：{remoteError}</div>
+              <div style={{ fontWeight: 600, color: 'var(--accent-rose)' }}>在线检索暂不可用：{remoteError}</div>
               <button type="button" className="btn-secondary" onClick={() => setMode('local')}>
-                切回毫秒级精选交互库
+                切回精选库
               </button>
             </div>
           ) : results.length === 0 ? (
             <div className="empty-state">
-              <Search size={28} color="var(--faint)" />
-              <div style={{ fontWeight: 700 }}>
-                {mode === 'openalex' ? '输入关键词开始检索全球 2.5 亿+ 文献' : '未找到匹配的论文'}
+              <div style={{ fontWeight: 650 }}>
+                {mode === 'openalex' ? '输入关键词检索全球文献' : '未找到匹配的论文'}
               </div>
-              <p style={{ margin: 0, color: 'var(--muted)', fontSize: '0.86rem' }}>
-                {mode === 'local' && '可以尝试切换至“OpenAlex 全网”模式或重置左侧筛选条件。'}
-              </p>
               {mode === 'local' && filters.query && (
                 <button type="button" className="btn-primary" onClick={() => setMode('openalex')}>
-                  <Globe size={14} /> 用 OpenAlex 全网搜索 “{filters.query}”
+                  在 OpenAlex 全网搜索 “{filters.query}”
                 </button>
               )}
             </div>
@@ -410,9 +377,6 @@ export function ExplorePage({
                         <span>{paper.venue}</span>
                         <span>· {paper.year}</span>
                       </div>
-                      <span className="lab-badge">
-                        <Sparkles size={11} /> 含交互导读
-                      </span>
                     </div>
 
                     <div className="paper-card-body">
@@ -427,8 +391,8 @@ export function ExplorePage({
                     <div className="paper-card-foot" onClick={(e) => e.stopPropagation()}>
                       <div className="paper-card-stats">
                         <span className="paper-card-stat">引用 <strong>{paper.cites.toLocaleString()}</strong></span>
-                        <span className="paper-card-stat"><Clock size={12} /> {paper.readingMinutes} 分钟</span>
-                        <span className="paper-card-stat"><BookOpen size={12} /> {paper.level}</span>
+                        <span className="paper-card-stat">{paper.readingMinutes} 分钟</span>
+                        <span className="paper-card-stat">{paper.level}</span>
                       </div>
 
                       <div className="paper-card-actions">
@@ -437,14 +401,14 @@ export function ExplorePage({
                           className={`card-action-btn ${isCompared ? 'is-active' : ''}`}
                           onClick={() => onToggleCompare(paper.id)}
                         >
-                          <Scale size={12} /> {isCompared ? '已选' : '对比'}
+                          {isCompared ? '已选对比' : '对比'}
                         </button>
                         <button
                           type="button"
                           className={`card-action-btn ${isSaved ? 'is-active' : ''}`}
                           onClick={() => onToggleSave(paper.id)}
                         >
-                          <Bookmark size={12} fill={isSaved ? 'currentColor' : 'none'} /> {isSaved ? '已收藏' : '收藏'}
+                          {isSaved ? '已收藏' : '收藏'}
                         </button>
                       </div>
                     </div>

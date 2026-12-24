@@ -1,4 +1,3 @@
-import { Bookmark, CheckCircle2, Copy, NotebookPen, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { DomainBadge, ImpactRing } from '../components/DomainBadge';
 import { getPaperById } from '../data/catalog';
@@ -41,7 +40,7 @@ export function SavedPage({
   const exportAllBib = () => {
     const content = papers.map((p) => formatBibTeX(p)).join('\n\n');
     navigator.clipboard?.writeText(content).then(
-      () => onNotify(`已复制 ${papers.length} 篇论文的 BibTeX 到剪贴板`),
+      () => onNotify(`已复制 ${papers.length} 篇论文的 BibTeX`),
       () => onNotify('复制失败，请检查浏览器权限')
     );
   };
@@ -49,8 +48,8 @@ export function SavedPage({
   return (
     <main className="page-container anim-enter">
       <div className="page-hero">
-        <h1>我的收藏与笔记</h1>
-        <p>管理个人待读清单、已读进度与随手笔记，支持一键批量导出 BibTeX 引用。</p>
+        <h1>我的收藏</h1>
+        <p>管理待读清单、已读进度与随手笔记，支持批量导出 BibTeX。</p>
       </div>
 
       <div className="saved-toolbar">
@@ -68,17 +67,16 @@ export function SavedPage({
 
         {papers.length > 0 && (
           <button type="button" className="btn-secondary" onClick={exportAllBib}>
-            <Copy size={14} /> 批量复制 BibTeX
+            批量复制 BibTeX
           </button>
         )}
       </div>
 
       {papers.length === 0 ? (
         <div className="empty-state">
-          <Bookmark size={28} color="var(--faint)" />
-          <div style={{ fontWeight: 700 }}>当前分类下还没有收藏论文</div>
+          <div style={{ fontWeight: 650 }}>当前分类下还没有收藏论文</div>
           <button type="button" className="btn-primary" onClick={() => onNavigate({ page: 'home' })}>
-            去搜索首页发现论文
+            返回搜索首页
           </button>
         </div>
       ) : (
@@ -92,11 +90,7 @@ export function SavedPage({
                   <div className="paper-card-meta-left">
                     <DomainBadge domain={paper.category} theme={theme} />
                     <span>{paper.venue}</span>
-                    {hasNote && (
-                      <span className="lab-badge">
-                        <NotebookPen size={11} /> 含笔记
-                      </span>
-                    )}
+                    {hasNote && <span style={{ color: 'var(--brand)', fontWeight: 600 }}>含笔记</span>}
                   </div>
                 </div>
                 <div className="paper-card-body">
@@ -108,14 +102,14 @@ export function SavedPage({
                 </div>
                 <div className="paper-card-foot" onClick={(e) => e.stopPropagation()}>
                   <span style={{ fontSize: '0.78rem', color: 'var(--muted)' }}>
-                    引用 {paper.cites.toLocaleString()} · 约 {paper.readingMinutes} 分钟
+                    引用 {paper.cites.toLocaleString()} · {paper.readingMinutes} 分钟
                   </span>
                   <div className="paper-card-actions">
                     <button type="button" className={`card-action-btn ${isRead ? 'is-active' : ''}`} onClick={() => onToggleRead(paper.id)}>
-                      <CheckCircle2 size={12} /> {isRead ? '已读完' : '标为已读'}
+                      {isRead ? '已读完' : '标为已读'}
                     </button>
                     <button type="button" className="card-action-btn" onClick={() => onToggleSave(paper.id)}>
-                      <Trash2 size={12} /> 移除
+                      移除
                     </button>
                   </div>
                 </div>

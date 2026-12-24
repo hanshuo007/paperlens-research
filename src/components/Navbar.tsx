@@ -1,4 +1,4 @@
-import { Bookmark, Compass, Layers, Moon, Scale, Search, Sparkles, Sun, Info } from 'lucide-react';
+import { Moon, Sun } from 'lucide-react';
 import type { RouteState } from '../types/paper';
 
 interface NavbarProps {
@@ -36,13 +36,8 @@ export function Navbar({
               onNavigate({ page: 'home' });
             }}
           >
-            <span className="pl-brand-mark" aria-hidden="true">
-              <Sparkles size={18} />
-            </span>
-            <span className="pl-brand-text">
-              <span>PaperLens</span>
-              <span className="pl-brand-badge">2.0</span>
-            </span>
+            <span className="pl-brand-mark" aria-hidden="true" />
+            <span className="pl-brand-text">PaperLens</span>
           </a>
 
           <nav className="pl-nav-links" aria-label="主导航">
@@ -54,7 +49,7 @@ export function Navbar({
                 onNavigate({ page: 'home' });
               }}
             >
-              <Search size={14} /> 搜索首页
+              搜索
             </a>
             <a
               href="#/explore"
@@ -64,7 +59,7 @@ export function Navbar({
                 onNavigate({ page: 'explore', query: '', mode: 'local' });
               }}
             >
-              <Compass size={14} /> 论文探索
+              论文库
             </a>
             <a
               href="#/topics"
@@ -74,7 +69,7 @@ export function Navbar({
                 onNavigate({ page: 'topics' });
               }}
             >
-              <Layers size={14} /> 精选专题
+              专题
             </a>
             <a
               href="#/saved"
@@ -84,14 +79,12 @@ export function Navbar({
                 onNavigate({ page: 'saved' });
               }}
             >
-              <Bookmark size={14} /> 我的收藏
-              {savedCount > 0 && <span style={{ fontSize: '0.72rem', opacity: 0.72 }}>({savedCount})</span>}
+              收藏{savedCount > 0 ? ` ${savedCount}` : ''}
             </a>
           </nav>
 
           <div className="pl-nav-tools">
-            <button type="button" className="pl-tool-btn" onClick={onOpenMetrics} title="指标说明">
-              <Info size={14} />
+            <button type="button" className="pl-tool-btn" onClick={onOpenMetrics}>
               <span className="label-hide-sm">指标说明</span>
             </button>
 
@@ -99,9 +92,7 @@ export function Navbar({
               type="button"
               className={`pl-tool-btn ${compareCount > 0 ? 'has-count' : ''}`}
               onClick={onOpenCompare}
-              title="论文横向对比"
             >
-              <Scale size={14} />
               <span className="label-hide-sm">对比</span>
               <span className="pl-count-pill">{compareCount}</span>
             </button>
@@ -111,9 +102,9 @@ export function Navbar({
               className="pl-icon-btn"
               onClick={onToggleTheme}
               aria-label={theme === 'dark' ? '切换浅色模式' : '切换深色模式'}
-              title={theme === 'dark' ? '切换浅色科研编辑风格' : '切换深空玻璃拟态主题'}
+              title={theme === 'dark' ? '切换浅色模式' : '切换深色模式'}
             >
-              {theme === 'dark' ? <Sun size={16} /> : <Moon size={16} />}
+              {theme === 'dark' ? <Sun size={15} /> : <Moon size={15} />}
             </button>
           </div>
         </div>
@@ -128,7 +119,6 @@ export function Navbar({
             onNavigate({ page: 'home' });
           }}
         >
-          <Search size={18} />
           <span>搜索</span>
         </a>
         <a
@@ -139,8 +129,7 @@ export function Navbar({
             onNavigate({ page: 'explore', query: '', mode: 'local' });
           }}
         >
-          <Compass size={18} />
-          <span>探索</span>
+          <span>论文库</span>
         </a>
         <a
           href="#/topics"
@@ -150,7 +139,6 @@ export function Navbar({
             onNavigate({ page: 'topics' });
           }}
         >
-          <Layers size={18} />
           <span>专题</span>
         </a>
         <a
@@ -161,7 +149,6 @@ export function Navbar({
             onNavigate({ page: 'saved' });
           }}
         >
-          <Bookmark size={18} />
           <span>收藏</span>
         </a>
       </nav>

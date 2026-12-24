@@ -353,7 +353,7 @@
 }
 
 :root[data-theme='dark'] .lens-btn.is-active {
-  color: #05201b;
+  color: #0c1020;
 }
 
 .lens-panel {
@@ -386,7 +386,7 @@
 
 .paradigm-box.is-after {
   background: var(--brand-soft);
-  border-color: rgba(0, 124, 103, 0.24);
+  border-color: var(--brand-glow);
 }
 
 :root[data-theme='dark'] .paradigm-box.is-after {
@@ -610,7 +610,7 @@
 
 :root[data-theme='dark'] .formula-symbol:hover,
 :root[data-theme='dark'] .formula-symbol.is-active {
-  color: #05201b;
+  color: #0c1020;
 }
 
 .symbol-inspector {
@@ -644,7 +644,7 @@
 }
 
 :root[data-theme='dark'] .symbol-inspector-glyph {
-  color: #05201b;
+  color: #0c1020;
 }
 
 .symbol-inspector-body h5 {
@@ -755,7 +755,7 @@
 .roadmap-bar-fill {
   height: 100%;
   border-radius: 99px;
-  background: linear-gradient(90deg, var(--brand) 0%, var(--accent-cyan) 100%);
+  background: var(--brand);
   transition: width 0.35s var(--ease-out);
 }
 
@@ -806,7 +806,7 @@
 }
 
 :root[data-theme='dark'] .roadmap-step.is-done .roadmap-check {
-  color: #05201b;
+  color: #0c1020;
 }
 
 .roadmap-step-top {
@@ -991,7 +991,7 @@
 }
 
 :root[data-theme='dark'] .dock-btn.is-primary {
-  color: #05201b;
+  color: #0c1020;
 }
 
 .dock-btn.is-primary:hover {

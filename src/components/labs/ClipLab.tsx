@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 
-const IMAGES = ['🐱 橘猫特写', '🚀 火箭发射', '🏔 雪山倒影', '☕ 拿铁拉花'];
+const IMAGES = ['橘猫特写', '火箭发射', '雪山倒影', '拿铁拉花'];
 const TEXTS = ['一只晒太阳的猫', '航天器升空瞬间', '阿尔卑斯雪峰', '咖啡杯中的奶泡'];
 
 const BASE_SIM = [

@@ -1,4 +1,3 @@
-import { AlertTriangle, CheckCircle2 } from 'lucide-react';
 import { useState } from 'react';
 
 interface RagScenario {
@@ -126,12 +125,12 @@ export function RagLab() {
           <div style={{ fontSize: '0.94rem', fontWeight: 700 }}>{scenario.query}</div>
 
           {isGrounded ? (
-            <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, color: 'var(--brand)', fontSize: '0.78rem', fontWeight: 650 }}>
-              <CheckCircle2 size={15} /> 已召回 {retrieved.length} 条证据切片 · 可溯源低幻觉生成
+            <div style={{ color: 'var(--brand)', fontSize: '0.78rem', fontWeight: 650 }}>
+              已召回 {retrieved.length} 条证据切片 · 可溯源低幻觉生成
             </div>
           ) : (
             <div className="rag-warn">
-              <AlertTriangle size={15} /> 无切片通过阈值（尝试调大 Top-K 或调低阈值）· 退回纯参数瞎编风险！
+              无切片通过阈值（调大 Top-K 或调低阈值）· 退回纯参数瞎编风险
             </div>
           )}
 

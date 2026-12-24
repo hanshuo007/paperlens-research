@@ -293,15 +293,42 @@
   background: var(--surface);
 }
 
+.impact-score-block {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+  flex-shrink: 0;
+  min-width: 52px;
+}
+
+.impact-score-num {
+  font-size: 1.28rem;
+  font-weight: 750;
+  font-family: var(--font-mono);
+  letter-spacing: -0.02em;
+  color: var(--brand);
+  line-height: 1.1;
+}
+
+.impact-score-label {
+  font-size: 0.68rem;
+  color: var(--faint);
+}
+
 .view-toggle button {
-  width: 30px;
+  padding: 0 10px;
   height: 28px;
   border: none;
   border-radius: 7px;
   background: transparent;
   color: var(--muted);
-  display: grid;
-  place-items: center;
+  font-size: 0.78rem;
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
 }
 
 .view-toggle button.is-active {
