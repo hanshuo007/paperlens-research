@@ -387,7 +387,7 @@ function createRemotePaper(params: {
     critique: {
       strengths: [`实时来自 ${params.sourceLabel} 权威学术索引`, params.isOpenAccess ? '支持合法免费直读全文' : '支持 DOI 一键直达出版商'],
       limitations: ['自动拉取文献暂不含人工精校中文公式解读'],
-      evolution: ['可收藏并记下个人笔记，或加入横向对比与经典文献并排查看'],
+      evolution: ['可点击星图中的关联节点切换中心文献，沿引用脉络继续探索'],
     },
     readingRoadmap: [
       { id: 'r1', chapter: '摘要与研究背景', minutes: 4, priority: '必读', tip: '判断研究问题是否贴合自身课题需求。' },

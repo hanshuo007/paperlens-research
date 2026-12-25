@@ -1,6 +1,6 @@
 import { ArrowUpRight, Search, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { CATALOG_PAPERS, CATALOG_STATS, getPaperById } from '../data/catalog';
+import { CATALOG_PAPERS, getPaperById } from '../data/catalog';
 import { DOMAINS } from '../data/domains';
 import type { Paper, RouteState } from '../types/paper';
 import { buildCuratedStarNodes, buildStarGraphEdges, scorePaperMatch } from '../utils/search';
@@ -8,7 +8,6 @@ import { buildCuratedStarNodes, buildStarGraphEdges, scorePaperMatch } from '../
 interface HomeSearchPageProps {
   theme: 'light' | 'dark';
   onNavigate: (route: RouteState) => void;
-  onOpenMetrics: () => void;
 }
 
 const LANDMARKS: Array<{ id: string; shortLabel: string; discipline: string }> = [
@@ -19,11 +18,12 @@ const LANDMARKS: Array<{ id: string; shortLabel: string; discipline: string }> =
 ];
 
 const QUICK_TOPICS = [
-  { label: '哲学', query: 'philosophy' },
-  { label: '文学', query: 'literature' },
-  { label: '心理学', query: 'psychology' },
-  { label: '艺术', query: 'art history aesthetics' },
-  { label: '科学', query: 'AlphaFold' },
+  { label: '哲学', discipline: 'philosophy' },
+  { label: '文学', discipline: 'literature' },
+  { label: '心理学', discipline: 'psychology' },
+  { label: '历史与艺术', discipline: 'humanities' },
+  { label: '计算机', discipline: 'cs' },
+  { label: '生物与医学', discipline: 'biomed' },
 ];
 
 const LIGHT_STOPS = [
@@ -218,9 +218,8 @@ function LiveGraphSpecimen({ paper, theme, onOpenPaper }: SpecimenProps) {
   );
 }
 
-export function HomeSearchPage({ theme, onNavigate, onOpenMetrics }: HomeSearchPageProps) {
+export function HomeSearchPage({ theme, onNavigate }: HomeSearchPageProps) {
   const [query, setQuery] = useState('');
-  const [mode, setMode] = useState<'local' | 'openalex'>('openalex');
   const [focused, setFocused] = useState(false);
   const [selectedIdx, setSelectedIdx] = useState(0);
   const [previewId, setPreviewId] = useState(LANDMARKS[0].id);
@@ -273,7 +272,7 @@ export function HomeSearchPage({ theme, onNavigate, onOpenMetrics }: HomeSearchP
 
   const handleSubmit = (e?: React.FormEvent) => {
     e?.preventDefault();
-    onNavigate({ page: 'explore', query: query.trim(), mode });
+    onNavigate({ page: 'explore', query: query.trim() });
   };
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
@@ -375,7 +374,7 @@ export function HomeSearchPage({ theme, onNavigate, onOpenMetrics }: HomeSearchP
                 <button
                   type="button"
                   className="home-dropdown-foot"
-                  onClick={() => onNavigate({ page: 'explore', query: query.trim(), mode: 'openalex' })}
+                  onClick={() => onNavigate({ page: 'explore', query: query.trim() })}
                 >
                   <span>在 Crossref · DOAJ · Europe PMC 检索 “{query}”</span>
                   <span>→</span>
@@ -404,36 +403,14 @@ export function HomeSearchPage({ theme, onNavigate, onOpenMetrics }: HomeSearchP
             ))}
           </div>
 
-          {/* Whisper-quiet single-line utility row */}
+          {/* Whisper-quiet single-line discipline shortcuts */}
           <div className="home-quiet-meta">
-            <div className="home-scope-inline" role="tablist" aria-label="检索范围">
-              <button
-                type="button"
-                role="tab"
-                aria-selected={mode === 'openalex'}
-                className={mode === 'openalex' ? 'is-active' : ''}
-                onClick={() => setMode('openalex')}
-              >
-                全学科免费库
-              </button>
-              <span aria-hidden="true">/</span>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={mode === 'local'}
-                className={mode === 'local' ? 'is-active' : ''}
-                onClick={() => setMode('local')}
-              >
-                典藏 {CATALOG_STATS.count} 篇
-              </button>
-            </div>
-            <span className="home-meta-dot" aria-hidden="true">·</span>
             <div className="home-topics-inline">
               {QUICK_TOPICS.map((t) => (
                 <button
                   key={t.label}
                   type="button"
-                  onClick={() => onNavigate({ page: 'explore', query: t.query, mode: 'openalex' })}
+                  onClick={() => onNavigate({ page: 'explore', query: '', discipline: t.discipline })}
                 >
                   {t.label}
                 </button>
@@ -455,9 +432,6 @@ export function HomeSearchPage({ theme, onNavigate, onOpenMetrics }: HomeSearchP
 
       <footer className="home-footer">
         <span>Crossref · DOAJ · Europe PMC</span>
-        <button type="button" className="home-footer-btn" onClick={onOpenMetrics}>
-          说明
-        </button>
       </footer>
     </main>
   );

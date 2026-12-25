@@ -12,8 +12,6 @@ export function parseHash(hash: string): RouteState {
     return {
       page: 'explore',
       query: params.get('q') || '',
-      mode: params.get('mode') === 'local' ? 'local' : 'openalex',
-      tag: params.get('tag') || undefined,
       discipline: params.get('discipline') || 'all',
     };
   }
@@ -21,12 +19,6 @@ export function parseHash(hash: string): RouteState {
     const id = decodeURIComponent(pathPart.slice('paper/'.length));
     if (id) return { page: 'paper', id };
   }
-  if (pathPart === 'topics') return { page: 'topics' };
-  if (pathPart.startsWith('topic/')) {
-    const id = decodeURIComponent(pathPart.slice('topic/'.length));
-    if (id) return { page: 'topic', id };
-  }
-  if (pathPart === 'saved') return { page: 'saved' };
 
   return { page: 'home' };
 }
@@ -38,20 +30,12 @@ export function buildHash(route: RouteState): string {
     case 'explore': {
       const params = new URLSearchParams();
       if (route.query) params.set('q', route.query);
-      if (route.mode === 'local') params.set('mode', 'local');
-      if (route.tag) params.set('tag', route.tag);
       if (route.discipline && route.discipline !== 'all') params.set('discipline', route.discipline);
       const qs = params.toString();
       return qs ? `#/explore?${qs}` : '#/explore';
     }
     case 'paper':
       return `#/paper/${encodeURIComponent(route.id)}`;
-    case 'topics':
-      return '#/topics';
-    case 'topic':
-      return `#/topic/${encodeURIComponent(route.id)}`;
-    case 'saved':
-      return '#/saved';
   }
 }
 

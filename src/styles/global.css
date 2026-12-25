@@ -189,7 +189,7 @@ svg {
 .pl-nav-right {
   display: flex;
   align-items: center;
-  gap: var(--space-1);
+  gap: var(--space-2);
   flex-shrink: 0;
 }
 
@@ -224,48 +224,23 @@ svg {
   border-bottom-color: var(--ink);
 }
 
-.pl-nav-count {
-  font-family: var(--font-mono);
-  font-size: 0.7rem;
-  font-weight: 600;
-  color: var(--brand);
-  font-variant-numeric: tabular-nums;
-}
-
-.pl-nav-tools {
-  display: flex;
-  align-items: center;
-  gap: var(--space-1);
-  margin-left: var(--space-1);
-}
-
-.pl-tool-btn,
 .pl-icon-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: var(--space-15);
   height: var(--control-sm);
-  padding: 0 var(--space-2);
+  width: var(--control-sm);
+  padding: 0;
   border-radius: var(--radius-sm);
   border: none;
   background: transparent;
   color: var(--muted);
-  font-size: var(--text-sm);
-  font-weight: 500;
   transition: color 0.15s, background-color 0.15s;
-  white-space: nowrap;
 }
 
-.pl-tool-btn:hover,
 .pl-icon-btn:hover {
   color: var(--ink);
   background: var(--surface-soft);
-}
-
-.pl-tool-btn.has-count {
-  color: var(--brand);
-  font-weight: 600;
 }
 
 /* ---------------- Crisp Matte Monochrome Buttons ---------------- */
@@ -407,56 +382,16 @@ svg {
   animation: spinSlow 1.1s linear infinite;
 }
 
-.pl-mobile-nav {
-  display: none;
-}
-
 /* Material Design 3 Medium / Compact Switch */
 @media (max-width: 839px) {
-  .pl-nav-links,
   .pl-nav-search {
     display: none;
-  }
-  .pl-mobile-nav {
-    display: flex;
-    align-items: center;
-    justify-content: space-around;
-    position: fixed;
-    bottom: 0;
-    left: 0;
-    right: 0;
-    z-index: 70;
-    height: var(--mobile-nav-h);
-    background: var(--glass-strong);
-    backdrop-filter: blur(14px);
-    -webkit-backdrop-filter: blur(14px);
-    border-top: 1px solid var(--stroke);
-    padding: 0 var(--space-2);
-  }
-  .pl-mobile-nav a {
-    display: inline-flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 2px;
-    min-height: var(--control-lg);
-    padding: 0 var(--space-3);
-    font-size: 0.72rem;
-    font-weight: 500;
-    color: var(--muted);
-  }
-  .pl-mobile-nav a.is-active {
-    color: var(--brand);
-    font-weight: 600;
   }
 }
 
 @media (max-width: 599px) {
   .pl-nav-inner {
     padding: 0 var(--space-4);
-  }
-  .pl-tool-btn.metrics-btn {
-    display: none;
   }
 }
 

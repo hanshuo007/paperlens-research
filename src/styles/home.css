@@ -336,14 +336,13 @@
   color: var(--faint);
 }
 
-.home-scope-inline,
 .home-topics-inline {
   display: inline-flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-2);
+  gap: var(--space-2) var(--space-4);
 }
 
-.home-scope-inline button,
 .home-topics-inline button {
   border: none;
   background: transparent;
@@ -353,16 +352,9 @@
   transition: color 0.14s;
 }
 
-.home-scope-inline button:hover,
-.home-topics-inline button:hover,
-.home-scope-inline button.is-active {
+.home-topics-inline button:hover {
   color: var(--ink);
   font-weight: 500;
-}
-
-.home-scope-inline button.is-active {
-  text-decoration: underline;
-  text-underline-offset: 4px;
 }
 
 /* ---------------- Right Frosted Liquid Glass Constellation Sheet ---------------- */
@@ -509,18 +501,6 @@
   color: var(--faint);
 }
 
-.home-footer-btn {
-  border: none;
-  background: transparent;
-  padding: 0;
-  font: inherit;
-  color: var(--muted);
-}
-
-.home-footer-btn:hover {
-  color: var(--ink);
-}
-
 /* Material Design 3 Breakpoints */
 @media (max-width: 1023px) {
   .home-portal {
@@ -557,7 +537,7 @@
     display: none;
   }
   .home-portal {
-    padding-bottom: calc(var(--mobile-nav-h) + var(--space-8));
+    padding-bottom: var(--space-10);
   }
 }
 
@@ -578,9 +558,6 @@
   }
   .home-index-title {
     font-size: 0.98rem;
-  }
-  .home-meta-dot {
-    display: none;
   }
   .specimen-svg {
     height: 280px;

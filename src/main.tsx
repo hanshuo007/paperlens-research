@@ -7,7 +7,6 @@ import './styles/home.css';
 import './styles/explore.css';
 import './styles/showcase.css';
 import './styles/labs.css';
-import './styles/modals.css';
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

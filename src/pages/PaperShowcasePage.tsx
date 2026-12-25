@@ -1,15 +1,12 @@
 import {
   ArrowLeft,
-  Bookmark,
   BookOpen,
-  Check,
   Code2,
   Copy,
   ExternalLink,
   FileText,
   GitBranch,
   Loader2,
-  Scale,
 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { DomainBadge } from '../components/DomainBadge';
@@ -26,26 +23,16 @@ import {
   getCachedOpenAlexPaper,
   type StarLinkNode,
 } from '../utils/search';
-import { formatAPA, formatBibTeX, formatMarkdown } from '../utils/storage';
+import { formatBibTeX } from '../utils/storage';
 
 interface PaperShowcasePageProps {
   paperId: string;
   theme: 'light' | 'dark';
-  savedIds: string[];
-  readIds: string[];
-  compareIds: string[];
-  roadmapDone: string[];
-  noteText: string;
   onNavigate: (route: RouteState) => void;
-  onToggleSave: (id: string) => void;
-  onToggleRead: (id: string) => void;
-  onToggleCompare: (id: string) => void;
-  onToggleRoadmapStep: (paperId: string, stepId: string) => void;
-  onSaveNote: (paperId: string, text: string) => void;
   onNotify: (msg: string) => void;
 }
 
-type WorkspaceMode = 'graph' | 'prior' | 'derivative' | 'deepread';
+type WorkspaceMode = 'graph' | 'deepread';
 type MobilePane = 'graph' | 'list' | 'detail';
 
 const REL_LABELS: Record<StarLinkNode['relation'], string> = {
@@ -60,22 +47,7 @@ function shortAuthors(authors: string[]): string {
   return `${authors.slice(0, 2).join(', ')}…`;
 }
 
-export function PaperShowcasePage({
-  paperId,
-  theme,
-  savedIds,
-  readIds,
-  compareIds,
-  roadmapDone,
-  noteText,
-  onNavigate,
-  onToggleSave,
-  onToggleRead,
-  onToggleCompare,
-  onToggleRoadmapStep,
-  onSaveNote,
-  onNotify,
-}: PaperShowcasePageProps) {
+export function PaperShowcasePage({ paperId, theme, onNavigate, onNotify }: PaperShowcasePageProps) {
   const [paper, setPaper] = useState<Paper | null>(
     () => getPaperById(paperId) || getCachedOpenAlexPaper(paperId) || null
   );
@@ -93,15 +65,10 @@ export function PaperShowcasePage({
   const [hoveredId, setHoveredId] = useState<string | null>(null);
   const [showAllAuthors, setShowAllAuthors] = useState(false);
 
-  // Deep Read monograph states
+  // Deep Read states
   const [lens, setLens] = useState<'intuition' | 'arch' | 'deep'>('intuition');
   const [activeArchIdx, setActiveArchIdx] = useState(0);
   const [activeSymbol, setActiveSymbol] = useState<FormulaToken | null>(null);
-  const [citeFormat, setCiteFormat] = useState<'bibtex' | 'apa' | 'md'>('bibtex');
-
-  // Table sort state for Prior / Derivative views
-  const [sortCol, setSortCol] = useState<'year' | 'cites'>('cites');
-  const [sortAsc, setSortAsc] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -160,9 +127,8 @@ export function PaperShowcasePage({
         active = false;
         window.clearTimeout(timer);
       };
-    } else {
-      setLoadingGraph(false);
     }
+    setLoadingGraph(false);
     return () => {
       active = false;
     };
@@ -172,26 +138,6 @@ export function PaperShowcasePage({
     if (!paper) return [];
     return buildStarGraphEdges(paper, starNodes);
   }, [paper, starNodes]);
-
-  const priorWorks = useMemo(() => {
-    if (!paper) return [];
-    const list = starNodes.filter((n) => n.relation === 'foundation' || n.paper.year < paper.year);
-    return [...list].sort((a, b) =>
-      sortCol === 'year'
-        ? sortAsc ? a.paper.year - b.paper.year : b.paper.year - a.paper.year
-        : sortAsc ? a.paper.cites - b.paper.cites : b.paper.cites - a.paper.cites
-    );
-  }, [paper, starNodes, sortCol, sortAsc]);
-
-  const derivativeWorks = useMemo(() => {
-    if (!paper) return [];
-    const list = starNodes.filter((n) => n.relation === 'descendant' || n.paper.year > paper.year);
-    return [...list].sort((a, b) =>
-      sortCol === 'year'
-        ? sortAsc ? a.paper.year - b.paper.year : b.paper.year - a.paper.year
-        : sortAsc ? a.paper.cites - b.paper.cites : b.paper.cites - a.paper.cites
-    );
-  }, [paper, starNodes, sortCol, sortAsc]);
 
   if (loadingPaper) {
     return (
@@ -217,20 +163,9 @@ export function PaperShowcasePage({
   const inspectedPaper = activeNodeMeta ? activeNodeMeta.paper : paper;
   const isOriginSelected = inspectedPaper.id === paper.id;
 
-  const isSaved = savedIds.includes(inspectedPaper.id);
-  const isCompared = compareIds.includes(inspectedPaper.id);
-  const isOriginRead = readIds.includes(paper.id);
-
-  const roadmapPct = paper.readingRoadmap.length
-    ? Math.round((paper.readingRoadmap.filter((s) => roadmapDone.includes(s.id)).length / paper.readingRoadmap.length) * 100)
-    : 0;
-
-  const citeText =
-    citeFormat === 'bibtex' ? formatBibTeX(paper) : citeFormat === 'apa' ? formatAPA(paper) : formatMarkdown(paper);
-
-  const copyText = (txt: string, label: string) => {
-    navigator.clipboard?.writeText(txt).then(
-      () => onNotify(`${label}已复制`),
+  const copyBibTeX = (target: Paper) => {
+    navigator.clipboard?.writeText(formatBibTeX(target)).then(
+      () => onNotify('BibTeX 已复制'),
       () => onNotify('复制失败，请手动复制')
     );
   };
@@ -240,84 +175,15 @@ export function PaperShowcasePage({
     setShowAllAuthors(false);
   };
 
-  const toggleSort = (col: 'year' | 'cites') => {
-    if (sortCol === col) setSortAsc((v) => !v);
-    else {
-      setSortCol(col);
-      setSortAsc(false);
-    }
-  };
-
-  const renderWorksTable = (rows: StarLinkNode[], emptyHint: string) => (
-    <div className="ws-table-scroll">
-      <div className="ws-table-head-bar">
-        <h3>{wsMode === 'prior' ? '前置基石文献 (Prior works)' : '后续演进文献 (Derivative works)'}</h3>
-        <span>共 {rows.length} 篇</span>
-      </div>
-      {rows.length === 0 ? (
-        <div className="ws-table-empty">{emptyHint}</div>
-      ) : (
-        <table className="ws-works-table">
-          <thead>
-            <tr>
-              <th>论文标题与关联点</th>
-              <th>第一作者</th>
-              <th>
-                <button type="button" className="ws-sort-btn" onClick={() => toggleSort('year')}>
-                  年份 {sortCol === 'year' ? (sortAsc ? '↑' : '↓') : ''}
-                </button>
-              </th>
-              <th>
-                <button type="button" className="ws-sort-btn" onClick={() => toggleSort('cites')}>
-                  引用数 {sortCol === 'cites' ? (sortAsc ? '↑' : '↓') : ''}
-                </button>
-              </th>
-              <th />
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((node) => (
-              <tr
-                key={node.id}
-                className={selectedId === node.id ? 'is-selected' : ''}
-                onClick={() => handleSelectRow(node.id)}
-              >
-                <td>
-                  <div className="ws-tbl-title">{node.paper.title}</div>
-                  <div className="ws-tbl-rel">{node.label}</div>
-                </td>
-                <td className="ws-tbl-author">{node.paper.authors[0] || '—'}</td>
-                <td className="ws-tbl-num">{node.paper.year}</td>
-                <td className="ws-tbl-num">{node.paper.cites.toLocaleString()}</td>
-                <td>
-                  <button
-                    type="button"
-                    className="ws-tbl-pivot"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onNavigate({ page: 'paper', id: node.id });
-                    }}
-                  >
-                    构建星图
-                  </button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      )}
-    </div>
-  );
-
   return (
     <div className={`ws-shell ${wsMode === 'deepread' ? 'is-deepread' : ''}`}>
-      {/* Connected Papers Sub-Toolbar (44px) */}
+      {/* Minimal Sub-Toolbar (2 tabs only) */}
       <div className="ws-subbar">
         <div className="ws-subbar-left">
           <button
             type="button"
             className="ws-back-btn"
-            onClick={() => onNavigate({ page: 'explore', query: '', mode: 'openalex' })}
+            onClick={() => onNavigate({ page: 'explore', query: '' })}
           >
             <ArrowLeft size={14} />
             <span>返回</span>
@@ -348,43 +214,25 @@ export function PaperShowcasePage({
           <button
             type="button"
             role="tab"
-            aria-selected={wsMode === 'prior'}
-            className={wsMode === 'prior' ? 'is-active' : ''}
-            onClick={() => setWsMode('prior')}
-          >
-            前置基石
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={wsMode === 'derivative'}
-            className={wsMode === 'derivative' ? 'is-active' : ''}
-            onClick={() => setWsMode('derivative')}
-          >
-            后续演进
-          </button>
-          <button
-            type="button"
-            role="tab"
             aria-selected={wsMode === 'deepread'}
             className={`is-highlight ${wsMode === 'deepread' ? 'is-active' : ''}`}
             onClick={() => setWsMode('deepread')}
           >
             <BookOpen size={13} />
-            <span>深度精读 & 实验室</span>
+            <span>深度精读</span>
           </button>
         </nav>
       </div>
 
-      {/* Responsive Mobile/Tablet Pane Switcher (visible <= 1023px in graph/prior/derivative modes) */}
-      {wsMode !== 'deepread' && (
+      {/* Responsive Mobile/Tablet Pane Switcher */}
+      {wsMode === 'graph' && (
         <div className="ws-mobile-panes" role="tablist">
           <button
             type="button"
             className={mobilePane === 'graph' ? 'is-active' : ''}
             onClick={() => setMobilePane('graph')}
           >
-            {wsMode === 'graph' ? '星图画布' : wsMode === 'prior' ? '前置列表' : '后续列表'}
+            星图画布
           </button>
           <button
             type="button"
@@ -403,10 +251,9 @@ export function PaperShowcasePage({
         </div>
       )}
 
-      {/* ---------------- 3-COLUMN CONNECTED PAPERS WORKSPACE ---------------- */}
-      {wsMode !== 'deepread' ? (
+      {wsMode === 'graph' ? (
         <div className="ws-grid">
-          {/* LEFT COLUMN: Origin Paper + Scrollable Connected Papers List */}
+          {/* LEFT COLUMN: Origin + Connected Papers List */}
           <aside className={`ws-left ${mobilePane === 'list' ? 'is-mobile-active' : ''}`} aria-label="关联论文清单">
             <button
               type="button"
@@ -454,29 +301,23 @@ export function PaperShowcasePage({
             </div>
           </aside>
 
-          {/* CENTER COLUMN: Full-Bleed Force-Directed Star Graph OR Prior/Derivative Table */}
+          {/* CENTER COLUMN: Interactive Force-Directed Star Graph */}
           <main className={`ws-center ${mobilePane === 'graph' ? 'is-mobile-active' : ''}`}>
-            {wsMode === 'graph' && (
-              <StarConstellation
-                origin={paper}
-                nodes={starNodes}
-                edges={starEdges}
-                theme={theme}
-                loading={loadingGraph}
-                selectedId={selectedId}
-                hoveredId={hoveredId}
-                onSelect={handleSelectRow}
-                onHover={setHoveredId}
-                onPivot={(id) => onNavigate({ page: 'paper', id })}
-              />
-            )}
-            {wsMode === 'prior' &&
-              renderWorksTable(priorWorks, '当前关联图谱中暂无更早期的前置文献。')}
-            {wsMode === 'derivative' &&
-              renderWorksTable(derivativeWorks, '当前关联图谱中暂无更晚期的后续演进文献。')}
+            <StarConstellation
+              origin={paper}
+              nodes={starNodes}
+              edges={starEdges}
+              theme={theme}
+              loading={loadingGraph}
+              selectedId={selectedId}
+              hoveredId={hoveredId}
+              onSelect={handleSelectRow}
+              onHover={setHoveredId}
+              onPivot={(id) => onNavigate({ page: 'paper', id })}
+            />
           </main>
 
-          {/* RIGHT COLUMN: Contextual Paper Detail Inspector */}
+          {/* RIGHT COLUMN: Contextual Paper Inspector */}
           <aside className={`ws-right ${mobilePane === 'detail' ? 'is-mobile-active' : ''}`} aria-label="论文详情检查器">
             <h1 className="ws-insp-title">{inspectedPaper.title}</h1>
 
@@ -494,7 +335,9 @@ export function PaperShowcasePage({
             </div>
 
             <div className="ws-insp-venue">
-              <span>{inspectedPaper.year}, {inspectedPaper.venue}</span>
+              <span>
+                {inspectedPaper.year}, {inspectedPaper.venue}
+              </span>
               {inspectedPaper.isOpenAccess && <span className="oa-tag">OA 免费全文</span>}
             </div>
 
@@ -502,19 +345,9 @@ export function PaperShowcasePage({
               <div className="ws-insp-cites">
                 <strong>{inspectedPaper.cites.toLocaleString()}</strong> 次引用
               </div>
-              <button
-                type="button"
-                className={`ws-save-btn ${isSaved ? 'is-saved' : ''}`}
-                onClick={() => onToggleSave(inspectedPaper.id)}
-              >
-                <Bookmark size={14} fill={isSaved ? 'currentColor' : 'none'} />
-                <span>{isSaved ? '已收藏' : '收藏'}</span>
-              </button>
             </div>
 
-            {/* Open in strip */}
             <div className="ws-open-strip">
-              <span className="ws-open-label">打开方式：</span>
               {inspectedPaper.pdfUrl && (
                 <a href={inspectedPaper.pdfUrl} target="_blank" rel="noreferrer" className="ws-open-chip">
                   <FileText size={12} /> PDF
@@ -533,20 +366,12 @@ export function PaperShowcasePage({
               <button
                 type="button"
                 className="ws-open-chip"
-                onClick={() => copyText(formatBibTeX(inspectedPaper), 'BibTeX')}
+                onClick={() => copyBibTeX(inspectedPaper)}
               >
-                <Copy size={12} /> BibTeX
-              </button>
-              <button
-                type="button"
-                className={`ws-open-chip ${isCompared ? 'is-active' : ''}`}
-                onClick={() => onToggleCompare(inspectedPaper.id)}
-              >
-                <Scale size={12} /> {isCompared ? '已选对比' : '对比'}
+                <Copy size={12} /> 复制 BibTeX
               </button>
             </div>
 
-            {/* Contextual Primary Actions */}
             {!isOriginSelected && activeNodeMeta ? (
               <>
                 <div className="ws-pivot-actions">
@@ -578,7 +403,9 @@ export function PaperShowcasePage({
                   {activeNodeMeta.sharedConcepts.length > 0 && (
                     <div className="ws-conn-tags">
                       {activeNodeMeta.sharedConcepts.slice(0, 4).map((t) => (
-                        <span key={t} className="ws-conn-tag">{t}</span>
+                        <span key={t} className="ws-conn-tag">
+                          {t}
+                        </span>
                       ))}
                     </div>
                   )}
@@ -623,9 +450,6 @@ export function PaperShowcasePage({
               <span>返回关系星图</span>
             </button>
             <div className="dr-top-actions">
-              <button type="button" className={`btn-secondary ${isOriginRead ? 'is-active' : ''}`} onClick={() => onToggleRead(paper.id)}>
-                {isOriginRead ? '已读完 ✓' : '标记已读'}
-              </button>
               {paper.pdfUrl && (
                 <a href={paper.pdfUrl} target="_blank" rel="noreferrer" className="btn-primary">
                   阅读原文 PDF ↗
@@ -639,30 +463,12 @@ export function PaperShowcasePage({
               <DomainBadge domain={paper.category} theme={theme} />
               <span className="dr-meta-text">{paper.venue}</span>
               <span className="dr-meta-text">{paper.date}</span>
+              <span className="dr-meta-text">引用 {paper.cites.toLocaleString()}</span>
               {paper.isOpenAccess && <span className="oa-tag">OA 免费全文</span>}
             </div>
             <h1 className="dr-title">{paper.title}</h1>
             <p className="dr-brief">{paper.brief}</p>
             <div className="dr-authors">{paper.authors.join(', ')}</div>
-
-            <div className="dr-metrics">
-              <div className="dr-metric">
-                <span className="dr-metric-val is-brand">{paper.impactScore.toFixed(1)}</span>
-                <span className="dr-metric-lbl">影响力 / 10</span>
-              </div>
-              <div className="dr-metric">
-                <span className="dr-metric-val">{paper.cites.toLocaleString()}</span>
-                <span className="dr-metric-lbl">累计引用</span>
-              </div>
-              <div className="dr-metric">
-                <span className="dr-metric-val">{paper.level}</span>
-                <span className="dr-metric-lbl">难度分级</span>
-              </div>
-              <div className="dr-metric">
-                <span className="dr-metric-val">{paper.readingMinutes} 分钟</span>
-                <span className="dr-metric-lbl">预计精读</span>
-              </div>
-            </div>
           </header>
 
           {/* Layered Reading Lens */}
@@ -670,13 +476,25 @@ export function PaperShowcasePage({
             <div className="dr-section-head">
               <h2>分层导读</h2>
               <div className="lens-switcher" role="tablist">
-                <button type="button" className={lens === 'intuition' ? 'is-active' : ''} onClick={() => setLens('intuition')}>
+                <button
+                  type="button"
+                  className={lens === 'intuition' ? 'is-active' : ''}
+                  onClick={() => setLens('intuition')}
+                >
                   30 秒直觉
                 </button>
-                <button type="button" className={lens === 'arch' ? 'is-active' : ''} onClick={() => setLens('arch')}>
+                <button
+                  type="button"
+                  className={lens === 'arch' ? 'is-active' : ''}
+                  onClick={() => setLens('arch')}
+                >
                   核心架构
                 </button>
-                <button type="button" className={lens === 'deep' ? 'is-active' : ''} onClick={() => setLens('deep')}>
+                <button
+                  type="button"
+                  className={lens === 'deep' ? 'is-active' : ''}
+                  onClick={() => setLens('deep')}
+                >
                   公式与批判
                 </button>
               </div>
@@ -720,13 +538,19 @@ export function PaperShowcasePage({
                         <span className="arch-step-title">{st.title}</span>
                         <span className="arch-step-sub">{st.subtitle}</span>
                       </button>
-                      {idx < paper.architecture.length - 1 && <span className="arch-arrow" aria-hidden="true">→</span>}
+                      {idx < paper.architecture.length - 1 && (
+                        <span className="arch-arrow" aria-hidden="true">
+                          →
+                        </span>
+                      )}
                     </div>
                   ))}
                 </div>
                 {paper.architecture[activeArchIdx] && (
                   <div className="arch-inspector">
-                    <h4>{paper.architecture[activeArchIdx].step}. {paper.architecture[activeArchIdx].title}</h4>
+                    <h4>
+                      {paper.architecture[activeArchIdx].step}. {paper.architecture[activeArchIdx].title}
+                    </h4>
                     <p>{paper.architecture[activeArchIdx].detail}</p>
                     <span className="arch-meta-chip">{paper.architecture[activeArchIdx].ioMeta}</span>
                   </div>
@@ -754,7 +578,9 @@ export function PaperShowcasePage({
                           {tok.text}
                         </button>
                       ) : (
-                        <span key={i} className="formula-plain">{tok.text}</span>
+                        <span key={i} className="formula-plain">
+                          {tok.text}
+                        </span>
                       )
                     )}
                   </div>
@@ -762,7 +588,10 @@ export function PaperShowcasePage({
                     <div className="symbol-inspector">
                       <div className="symbol-inspector-glyph">{activeSymbol.symbol}</div>
                       <div className="symbol-inspector-body">
-                        <h5>{activeSymbol.name}{activeSymbol.shape ? ` · ${activeSymbol.shape}` : ''}</h5>
+                        <h5>
+                          {activeSymbol.name}
+                          {activeSymbol.shape ? ` · ${activeSymbol.shape}` : ''}
+                        </h5>
                         <p>{activeSymbol.meaning}</p>
                       </div>
                     </div>
@@ -783,15 +612,27 @@ export function PaperShowcasePage({
                 <div className="critique-grid">
                   <div className="critique-col">
                     <h5>核心优势</h5>
-                    <ul>{paper.critique.strengths.map((s, i) => <li key={i}>{s}</li>)}</ul>
+                    <ul>
+                      {paper.critique.strengths.map((s, i) => (
+                        <li key={i}>{s}</li>
+                      ))}
+                    </ul>
                   </div>
                   <div className="critique-col">
                     <h5>已知局限</h5>
-                    <ul>{paper.critique.limitations.map((s, i) => <li key={i}>{s}</li>)}</ul>
+                    <ul>
+                      {paper.critique.limitations.map((s, i) => (
+                        <li key={i}>{s}</li>
+                      ))}
+                    </ul>
                   </div>
                   <div className="critique-col">
                     <h5>后续演进</h5>
-                    <ul>{paper.critique.evolution.map((s, i) => <li key={i}>{s}</li>)}</ul>
+                    <ul>
+                      {paper.critique.evolution.map((s, i) => (
+                        <li key={i}>{s}</li>
+                      ))}
+                    </ul>
                   </div>
                 </div>
               </div>
@@ -807,78 +648,12 @@ export function PaperShowcasePage({
             <InteractiveLabHost paper={paper} />
           </section>
 
-          {/* Roadmap & Citations */}
+          {/* Full-width Citation Trend */}
           <section className="dr-section">
             <div className="dr-section-head">
-              <h2>阅读路线与引用趋势</h2>
-              <span className="dr-meta-text">进度 {roadmapPct}%</span>
+              <h2>引用趋势</h2>
             </div>
-            <div className="observatory-grid">
-              <div className="dr-card">
-                <div className="roadmap-bar">
-                  <div className="roadmap-bar-fill" style={{ width: `${roadmapPct}%` }} />
-                </div>
-                <div className="roadmap-steps">
-                  {paper.readingRoadmap.map((step) => {
-                    const done = roadmapDone.includes(step.id);
-                    return (
-                      <button
-                        key={step.id}
-                        type="button"
-                        className={`roadmap-step ${done ? 'is-done' : ''}`}
-                        onClick={() => onToggleRoadmapStep(paper.id, step.id)}
-                      >
-                        <span className="roadmap-check">{done && <Check size={12} strokeWidth={3} />}</span>
-                        <div>
-                          <div className="roadmap-step-top">
-                            <span className="roadmap-step-title">{step.chapter}</span>
-                            <span className="roadmap-step-time">{step.minutes} min · {step.priority}</span>
-                          </div>
-                          <div className="roadmap-step-tip">{step.tip}</div>
-                        </div>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-              <CitationObservatory paper={paper} />
-            </div>
-          </section>
-
-          {/* Notes & Citation Export */}
-          <section className="dr-section">
-            <div className="dr-section-head">
-              <h2>笔记与引文导出</h2>
-            </div>
-            <div className="workbench-grid">
-              <div className="dr-card">
-                <div className="cite-chart-header">
-                  <span className="formula-title">个人阅读笔记</span>
-                  <span className="dr-meta-text">自动保存在本地</span>
-                </div>
-                <textarea
-                  className="note-textarea"
-                  value={noteText}
-                  onChange={(e) => onSaveNote(paper.id, e.target.value)}
-                  placeholder="记录你的核心理解、复现疑问或关联论文灵感…"
-                />
-              </div>
-
-              <div className="dr-card">
-                <div className="cite-chart-header">
-                  <span className="formula-title">导出引用</span>
-                  <div className="lab-pill-group">
-                    <button type="button" className={`lab-pill ${citeFormat === 'bibtex' ? 'is-active' : ''}`} onClick={() => setCiteFormat('bibtex')}>BibTeX</button>
-                    <button type="button" className={`lab-pill ${citeFormat === 'apa' ? 'is-active' : ''}`} onClick={() => setCiteFormat('apa')}>APA</button>
-                    <button type="button" className={`lab-pill ${citeFormat === 'md' ? 'is-active' : ''}`} onClick={() => setCiteFormat('md')}>Markdown</button>
-                  </div>
-                </div>
-                <pre className="cite-code-box">{citeText}</pre>
-                <button type="button" className="btn-primary" onClick={() => copyText(citeText, citeFormat.toUpperCase())}>
-                  复制 {citeFormat.toUpperCase()}
-                </button>
-              </div>
-            </div>
+            <CitationObservatory paper={paper} />
           </section>
         </main>
       )}

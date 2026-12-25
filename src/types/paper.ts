@@ -144,14 +144,6 @@ export interface Paper extends RawPaper {
   readingMinutes: number;
 }
 
-export interface TopicCollection {
-  id: string;
-  title: string;
-  subtitle: string;
-  accent: string;
-  paperIds: string[];
-}
-
 export interface SearchFilters {
   query: string;
   domains: DomainId[];
@@ -167,8 +159,5 @@ export interface SearchFilters {
 
 export type RouteState =
   | { page: 'home' }
-  | { page: 'explore'; query: string; mode: 'local' | 'openalex'; tag?: string; discipline?: string }
-  | { page: 'paper'; id: string }
-  | { page: 'topics' }
-  | { page: 'topic'; id: string }
-  | { page: 'saved' };
+  | { page: 'explore'; query: string; discipline?: string }
+  | { page: 'paper'; id: string };

@@ -15,12 +15,3 @@ export function DomainBadge({ domain, theme }: { domain: DomainId; theme: 'light
     </span>
   );
 }
-
-export function ImpactRing({ score }: { score: number }) {
-  return (
-    <div className="impact-score-block" title={`综合影响力 ${score.toFixed(1)} / 10`}>
-      <span className="impact-score-num">{score.toFixed(1)}</span>
-      <span className="impact-score-label">影响力</span>
-    </div>
-  );
-}
