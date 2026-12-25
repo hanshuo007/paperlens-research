@@ -22,19 +22,19 @@ interface Pos {
 }
 
 const LIGHT_STOPS = [
-  [200, 210, 216], // #c8d2d8
-  [147, 170, 184], // #93aab8
-  [88, 123, 145],  // #587b91
-  [154, 116, 56],  // #9a7438
-  [110, 77, 24],   // #6e4d18
+  [220, 231, 245], // #dce7f5 pale glacial glass
+  [173, 201, 236], // #adc9ec
+  [105, 162, 228], // #69a2e4
+  [34, 118, 214],  // #2276d6
+  [0, 78, 168],    // #004ea8 deep apple cobalt
 ];
 
 const DARK_STOPS = [
-  [76, 91, 112],   // #4c5b70
-  [107, 135, 158], // #6b879e
-  [143, 180, 201], // #8fb4c9 starlight ice-blue
-  [199, 169, 111], // #c7a96f muted gold
-  [235, 208, 148], // #ebd094 champagne brass
+  [41, 54, 74],    // #29364a
+  [43, 84, 125],   // #2b547d
+  [47, 122, 192],  // #2f7ac0
+  [78, 165, 245],  // #4ea5f5
+  [158, 212, 255], // #9ed4ff crystal ice
 ];
 
 function lerpRgbTuple(t: number, theme: 'light' | 'dark'): [number, number, number] {
@@ -401,8 +401,8 @@ export function StarConstellation({
 
   const legendGrad =
     theme === 'dark'
-      ? 'linear-gradient(90deg, #4c5b70 0%, #6b879e 25%, #8fb4c9 50%, #c7a96f 75%, #ebd094 100%)'
-      : 'linear-gradient(90deg, #c8d2d8 0%, #93aab8 25%, #587b91 50%, #9a7438 75%, #6e4d18 100%)';
+      ? 'linear-gradient(90deg, #29364a 0%, #2b547d 25%, #2f7ac0 50%, #4ea5f5 75%, #9ed4ff 100%)'
+      : 'linear-gradient(90deg, #dce7f5 0%, #adc9ec 25%, #69a2e4 50%, #2276d6 75%, #004ea8 100%)';
 
   const hasFocusDim = Boolean(hoveredId) || (selectedId !== origin.id);
 
@@ -540,8 +540,17 @@ export function StarConstellation({
                   cy={p.y}
                   r={r}
                   fill={`url(#sg-node-grad-${idx})`}
-                  stroke="var(--bg)"
+                  stroke="rgba(255, 255, 255, 0.9)"
                   strokeWidth="1.8"
+                />
+                <ellipse
+                  cx={p.x - r * 0.25}
+                  cy={p.y - r * 0.3}
+                  rx={r * 0.38}
+                  ry={r * 0.22}
+                  fill="rgba(255, 255, 255, 0.52)"
+                  transform={`rotate(-25 ${p.x - r * 0.25} ${p.y - r * 0.3})`}
+                  style={{ pointerEvents: 'none' }}
                 />
                 {/* Crisp white-haloed node label */}
                 <text

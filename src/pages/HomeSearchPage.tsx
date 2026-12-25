@@ -35,19 +35,19 @@ const REL_LABELS: Record<StarLinkNode['relation'], string> = {
 };
 
 const DARK_STOPS = [
-  [76, 91, 112],   // #4c5b70 slate
-  [107, 135, 158], // #6b879e
-  [143, 180, 201], // #8fb4c9 starlight ice-blue
-  [199, 169, 111], // #c7a96f muted gold
-  [235, 208, 148], // #ebd094 champagne brass
+  [41, 54, 74],    // #29364a
+  [43, 84, 125],   // #2b547d
+  [47, 122, 192],  // #2f7ac0
+  [78, 165, 245],  // #4ea5f5
+  [158, 212, 255], // #9ed4ff crystal ice
 ];
 
 const LIGHT_STOPS = [
-  [200, 210, 216], // #c8d2d8
-  [147, 170, 184], // #93aab8
-  [88, 123, 145],  // #587b91
-  [154, 116, 56],  // #9a7438
-  [110, 77, 24],   // #6e4d18
+  [220, 231, 245], // #dce7f5 pale glacial glass
+  [173, 201, 236], // #adc9ec
+  [105, 162, 228], // #69a2e4
+  [34, 118, 214],  // #2276d6
+  [0, 78, 168],    // #004ea8 deep apple cobalt
 ];
 
 function lerpRgb(t: number, theme: 'light' | 'dark'): [number, number, number] {
@@ -146,12 +146,12 @@ function LiveGraphSpecimen({ paper, theme, onOpenPaper }: SpecimenProps) {
   const activeSat = satellites.find((s) => s.id === hoveredId) || satellites[0] || null;
   const legendGrad =
     theme === 'dark'
-      ? 'linear-gradient(90deg, #4c5b70 0%, #8fb4c9 50%, #ebd094 100%)'
-      : 'linear-gradient(90deg, #c8d2d8 0%, #587b91 52%, #6e4d18 100%)';
+      ? 'linear-gradient(90deg, #29364a 0%, #2f7ac0 50%, #9ed4ff 100%)'
+      : 'linear-gradient(90deg, #dce7f5 0%, #69a2e4 52%, #004ea8 100%)';
 
   const originT = (paper.year - yearBounds.min) / (yearBounds.max - yearBounds.min);
   const originRgb = lerpRgb(originT, theme);
-  const originTextFill = theme === 'dark' ? (originT > 0.52 ? '#080a0f' : '#f4efe6') : originT > 0.45 ? '#fbf9f5' : '#161412';
+  const originTextFill = theme === 'dark' ? (originT > 0.56 ? '#090c12' : '#f5f7fb') : originT > 0.45 ? '#ffffff' : '#0a0d14';
 
   // Engraved astrolabe degree ticks (every 15 degrees)
   const ticks = useMemo(() => {
@@ -271,7 +271,8 @@ function LiveGraphSpecimen({ paper, theme, onOpenPaper }: SpecimenProps) {
                 {isHi && (
                   <circle cx={p.x} cy={p.y} r={p.r + 6} fill="var(--brand-soft)" stroke="var(--brand)" strokeWidth="1.4" />
                 )}
-                <circle cx={p.x} cy={p.y} r={p.r} fill={`url(#spec-sat-${i})`} stroke="var(--bg)" strokeWidth="1.6" />
+                <circle cx={p.x} cy={p.y} r={p.r} fill={`url(#spec-sat-${i})`} stroke="rgba(255,255,255,0.88)" strokeWidth="1.4" />
+                <ellipse cx={p.x - p.r * 0.25} cy={p.y - p.r * 0.3} rx={p.r * 0.38} ry={p.r * 0.22} fill="rgba(255,255,255,0.58)" transform={`rotate(-25 ${p.x - p.r * 0.25} ${p.y - p.r * 0.3})`} style={{ pointerEvents: 'none' }} />
                 <text x={p.x} y={p.y + p.r + 13} textAnchor="middle" className={`specimen-label ${isHi ? 'is-active' : ''}`}>
                   {shortAuthor(n.paper.authors)}, {n.paper.year}
                 </text>
@@ -283,7 +284,8 @@ function LiveGraphSpecimen({ paper, theme, onOpenPaper }: SpecimenProps) {
           <g className="specimen-node" onClick={() => onOpenPaper(paper.id)}>
             <circle cx={CX} cy={CY} r="31" fill="none" stroke="var(--origin-ink)" strokeOpacity="0.32" strokeWidth="1" strokeDasharray="2 3" />
             <circle cx={CX} cy={CY} r="25.5" fill="none" stroke="var(--origin-ink)" strokeWidth="1.8" />
-            <circle cx={CX} cy={CY} r="20.5" fill="url(#spec-origin-grad)" stroke="var(--bg)" strokeWidth="1.8" />
+            <circle cx={CX} cy={CY} r="20.5" fill="url(#spec-origin-grad)" stroke="rgba(255,255,255,0.9)" strokeWidth="1.8" />
+            <ellipse cx={CX - 5} cy={CY - 7.5} rx="8" ry="4" fill="rgba(255,255,255,0.48)" transform={`rotate(-20 ${CX - 5} ${CY - 7.5})`} style={{ pointerEvents: 'none' }} />
             <text x={CX} y={CY + 3.5} textAnchor="middle" className="specimen-origin-year" style={{ fill: originTextFill }}>
               {paper.year}
             </text>

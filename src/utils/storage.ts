@@ -4,7 +4,7 @@ const KEYS = {
   saved: 'paperlens.saved',
   read: 'paperlens.read',
   compare: 'paperlens.compare',
-  theme: 'paperlens.theme.v2',
+  theme: 'paperlens.theme.v3',
   roadmap: 'paperlens.roadmap',
   notes: 'paperlens.notes',
 };
@@ -43,7 +43,7 @@ export const storage = {
     } catch {
       // ignore
     }
-    return 'dark';
+    return 'light';
   },
   setTheme: (theme: 'light' | 'dark') => {
     try {

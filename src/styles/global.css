@@ -93,17 +93,18 @@ svg {
   animation: fadeIn 0.24s var(--ease-out) both;
 }
 
-/* ---------------- Translucent Precision Header ---------------- */
+/* ---------------- Translucent Liquid Glass Header ---------------- */
 .pl-nav {
   position: sticky;
   top: 0;
   z-index: 60;
   height: var(--nav-h);
   width: 100%;
-  background: var(--glass);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
+  background: var(--liquid-bg-strong);
+  backdrop-filter: var(--liquid-blur);
+  -webkit-backdrop-filter: var(--liquid-blur);
   border-bottom: 1px solid var(--stroke);
+  box-shadow: inset 0 -1px 0 rgba(255, 255, 255, 0.45);
 }
 
 .pl-nav.is-home {
@@ -267,7 +268,7 @@ svg {
   font-weight: 600;
 }
 
-/* ---------------- Sculptural Brass Studio Buttons ---------------- */
+/* ---------------- Tactile Sapphire Liquid Glass Buttons ---------------- */
 .btn-primary {
   display: inline-flex;
   align-items: center;
@@ -275,13 +276,13 @@ svg {
   gap: var(--space-15);
   min-height: var(--control-md);
   padding: 0 var(--space-4);
-  border-radius: var(--radius-sm);
-  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: var(--radius-pill);
+  border: 1px solid rgba(255, 255, 255, 0.28);
   background: linear-gradient(180deg, var(--brand-bright) 0%, var(--brand) 100%);
   color: var(--brand-contrast);
   font-size: var(--text-sm);
   font-weight: 600;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 2px 8px -2px var(--brand-glow);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.42), 0 4px 12px -2px var(--brand-glow);
   transition: filter 0.16s var(--ease-out), transform 0.12s var(--ease-out);
   white-space: nowrap;
 }
@@ -355,15 +356,15 @@ svg {
   padding: 2px var(--space-2);
   border-radius: var(--radius-pill);
   border: 1px solid var(--origin-border);
-  background: var(--brand-soft);
-  color: var(--brand);
+  background: var(--origin-bg);
+  color: var(--origin-ink);
   font-size: 0.7rem;
   font-weight: 600;
   white-space: nowrap;
 }
 
 :root[data-theme='dark'] .oa-tag {
-  background: rgba(212, 176, 106, 0.12);
+  background: rgba(56, 161, 255, 0.14);
   color: var(--brand-bright);
 }
 

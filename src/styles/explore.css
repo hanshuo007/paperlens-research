@@ -32,9 +32,11 @@
   height: var(--control-lg);
   padding: 0 5px 0 var(--space-4);
   border-radius: var(--radius-pill);
-  border: 1px solid var(--stroke-strong);
-  background: var(--surface);
-  box-shadow: var(--shadow-xs);
+  border: 1px solid var(--liquid-border);
+  background: var(--liquid-bg-strong);
+  backdrop-filter: var(--liquid-blur);
+  -webkit-backdrop-filter: var(--liquid-blur);
+  box-shadow: var(--liquid-shadow-sm);
   transition: border-color 0.16s, box-shadow 0.16s;
 }
 
@@ -131,10 +133,11 @@
 }
 
 .ribbon-pill.is-active {
-  border-color: var(--ink);
-  background: var(--ink);
-  color: var(--bg);
+  border-color: var(--brand);
+  background: linear-gradient(180deg, var(--brand-bright) 0%, var(--brand) 100%);
+  color: var(--brand-contrast);
   font-weight: 600;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 3px 10px -2px var(--brand-glow);
 }
 
 /* Inline Toolbar */
@@ -453,10 +456,10 @@
 }
 
 .card-action-btn.is-graph {
-  border-color: var(--stroke-strong);
-  background: var(--ink);
-  color: var(--bg);
-  font-weight: 500;
+  border-color: var(--origin-border);
+  background: var(--origin-bg);
+  color: var(--brand);
+  font-weight: 600;
 }
 
 .card-action-btn.is-graph:hover {

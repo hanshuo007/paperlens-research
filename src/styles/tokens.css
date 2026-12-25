@@ -1,54 +1,71 @@
 :root {
-  /* Louvre Travertine & Antique Bronze (Light Mode) */
-  --bg: #f6f3ec;
-  --bg-elevated: #ede8dd;
-  --surface: #fbf9f5;
-  --surface-soft: #e6e0d3;
-  --glass: rgba(246, 243, 236, 0.85);
-  --glass-strong: rgba(251, 249, 245, 0.96);
-  --glass-border: rgba(22, 20, 18, 0.1);
+  /* Minimalist Pure White & Apple Liquid Glass (Default) */
+  --bg: #ffffff;
+  --bg-elevated: #f5f7fa;
+  --surface: #ffffff;
+  --surface-soft: #eef2f7;
+  --glass: rgba(255, 255, 255, 0.72);
+  --glass-strong: rgba(255, 255, 255, 0.84);
+  --glass-border: rgba(255, 255, 255, 0.9);
 
-  --ink: #161412;
-  --ink-secondary: #3f3a34;
-  --muted: #6f685f;
-  --faint: #9b9387;
+  /* Authentic Liquid Glass Optical Tokens */
+  --liquid-bg: linear-gradient(135deg, rgba(255, 255, 255, 0.78) 0%, rgba(255, 255, 255, 0.44) 55%, rgba(255, 255, 255, 0.68) 100%);
+  --liquid-bg-strong: linear-gradient(145deg, rgba(255, 255, 255, 0.88) 0%, rgba(255, 255, 255, 0.64) 100%);
+  --liquid-blur: blur(26px) saturate(185%);
+  --liquid-border: rgba(255, 255, 255, 0.88);
+  --liquid-shadow:
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.96),
+    inset 0 -1px 1px rgba(15, 23, 42, 0.04),
+    0 1px 2px rgba(15, 23, 42, 0.04),
+    0 20px 44px -14px rgba(15, 23, 42, 0.1),
+    0 0 0 0.5px rgba(15, 23, 42, 0.08);
+  --liquid-shadow-sm:
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    0 1px 2px rgba(15, 23, 42, 0.03),
+    0 10px 24px -8px rgba(15, 23, 42, 0.07),
+    0 0 0 0.5px rgba(15, 23, 42, 0.07);
 
-  /* Antique Bronze + Warm Gold Accent */
-  --brand: #9a6f2e;
-  --brand-hover: #7d5820;
-  --brand-bright: #b4843d;
-  --brand-soft: rgba(154, 111, 46, 0.1);
-  --brand-glow: rgba(154, 111, 46, 0.22);
-  --brand-contrast: #fbf9f5;
+  --ink: #0a0d14;
+  --ink-secondary: #3c4252;
+  --muted: #6c7385;
+  --faint: #9aa1b2;
 
-  --origin-bg: rgba(154, 111, 46, 0.09);
-  --origin-ink: #7d5820;
-  --origin-border: rgba(154, 111, 46, 0.28);
+  /* Clean Apple Sapphire Accent */
+  --brand: #0071e3;
+  --brand-hover: #005bb8;
+  --brand-bright: #2b8ff7;
+  --brand-soft: rgba(0, 113, 227, 0.09);
+  --brand-glow: rgba(0, 113, 227, 0.24);
+  --brand-contrast: #ffffff;
 
-  /* Light Gallery Year Ramp (Slate-Blue to Antique Bronze) */
-  --graph-y0: #c8d2d8;
-  --graph-y1: #93aab8;
-  --graph-y2: #587b91;
-  --graph-y3: #9a7438;
-  --graph-y4: #6e4d18;
+  --origin-bg: rgba(0, 113, 227, 0.07);
+  --origin-ink: #005bb8;
+  --origin-border: rgba(0, 113, 227, 0.22);
 
-  --slate: #435362;
-  --accent-violet: #6b4e71;
-  --accent-amber: #9a6f2e;
-  --accent-rose: #9f3a3a;
-  --accent-cyan: #587b91;
+  /* Glacial Ice-Blue to Deep Cobalt Year Ramp */
+  --graph-y0: #dce7f5;
+  --graph-y1: #adc9ec;
+  --graph-y2: #69a2e4;
+  --graph-y3: #2276d6;
+  --graph-y4: #004ea8;
 
-  /* Hairlines */
-  --stroke: rgba(22, 20, 18, 0.1);
-  --stroke-strong: rgba(154, 111, 46, 0.28);
-  --divider: rgba(22, 20, 18, 0.07);
+  --slate: #475569;
+  --accent-violet: #5e5ce6;
+  --accent-amber: #0f62fe;
+  --accent-rose: #d93848;
+  --accent-cyan: #0071e3;
 
-  /* Museum Gallery Elevation */
-  --shadow-xs: 0 1px 2px rgba(22, 20, 18, 0.05);
-  --shadow-sm: 0 2px 8px -2px rgba(22, 20, 18, 0.08);
-  --shadow-md: 0 12px 28px -8px rgba(22, 20, 18, 0.12);
-  --shadow-lg: 0 24px 52px -14px rgba(22, 20, 18, 0.16);
-  --shadow-search: 0 2px 6px rgba(22, 20, 18, 0.05), 0 18px 40px -12px rgba(22, 20, 18, 0.12), 0 0 0 1px rgba(154, 111, 46, 0.22);
+  /* Crisp Cool Hairlines */
+  --stroke: rgba(15, 23, 42, 0.08);
+  --stroke-strong: rgba(15, 23, 42, 0.16);
+  --divider: rgba(15, 23, 42, 0.06);
+
+  /* Layered Optical Elevation */
+  --shadow-xs: 0 1px 2px rgba(15, 23, 42, 0.04);
+  --shadow-sm: 0 2px 10px -2px rgba(15, 23, 42, 0.06);
+  --shadow-md: 0 12px 28px -8px rgba(15, 23, 42, 0.09);
+  --shadow-lg: 0 24px 52px -14px rgba(15, 23, 42, 0.13);
+  --shadow-search: var(--liquid-shadow);
 
   /* Spacing Scale — Fluent 2 / Carbon 4px Base */
   --space-05: 2px;
@@ -64,7 +81,7 @@
   --space-12: 48px;
   --space-16: 64px;
 
-  /* Sculptural Editorial Display + Geometric UI Sans */
+  /* Typography */
   --font-display: 'Newsreader', 'Noto Sans SC', Georgia, serif;
   --font-sans: 'Inter', 'Noto Sans SC', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
   --font-serif: 'Inter', 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif;
@@ -85,22 +102,21 @@
   --lh-base: 1.62;
   --lh-relaxed: 1.74;
 
-  /* Refined Radii */
+  /* Smooth Optical Radii */
   --radius-none: 0px;
   --radius-xs: 4px;
   --radius-sm: 6px;
   --radius-md: 10px;
   --radius-lg: 14px;
-  --radius-xl: 18px;
+  --radius-xl: 20px;
   --radius-pill: 9999px;
 
-  /* Control Standard Heights */
+  /* Controls & Layout */
   --control-sm: 32px;
   --control-md: 36px;
   --control-lg: 44px;
   --control-search: 58px;
 
-  /* Layout Grid */
   --nav-h: 58px;
   --subbar-h: 46px;
   --mobile-nav-h: 54px;
@@ -113,53 +129,65 @@
 }
 
 :root[data-theme='dark'] {
-  /* Celestial Obsidian & Champagne Brass (Default Gallery Mode) */
-  --bg: #080a0f;
-  --bg-elevated: #0d1017;
-  --surface: #121620;
-  --surface-soft: #181d2a;
-  --glass: rgba(8, 10, 15, 0.78);
-  --glass-strong: rgba(14, 17, 24, 0.94);
-  --glass-border: rgba(244, 239, 230, 0.09);
+  /* Smoked Cool Liquid Glass (Dark Toggle) */
+  --bg: #090c12;
+  --bg-elevated: #0f141e;
+  --surface: #131926;
+  --surface-soft: #1b2436;
+  --glass: rgba(18, 24, 36, 0.62);
+  --glass-strong: rgba(20, 27, 40, 0.78);
+  --glass-border: rgba(255, 255, 255, 0.14);
 
-  --ink: #f4efe6;
-  --ink-secondary: #cbc4b6;
-  --muted: #8e8980;
-  --faint: #5e5a53;
+  --liquid-bg: linear-gradient(135deg, rgba(28, 36, 54, 0.68) 0%, rgba(16, 22, 34, 0.46) 100%);
+  --liquid-bg-strong: linear-gradient(145deg, rgba(30, 40, 58, 0.82) 0%, rgba(16, 22, 34, 0.68) 100%);
+  --liquid-blur: blur(26px) saturate(165%);
+  --liquid-border: rgba(255, 255, 255, 0.15);
+  --liquid-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.18),
+    0 20px 48px -14px rgba(0, 0, 0, 0.68),
+    0 0 0 0.5px rgba(255, 255, 255, 0.08);
+  --liquid-shadow-sm:
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    0 10px 24px -8px rgba(0, 0, 0, 0.5),
+    0 0 0 0.5px rgba(255, 255, 255, 0.07);
 
-  --brand: #d4b06a;
-  --brand-hover: #e5c687;
-  --brand-bright: #ebd094;
-  --brand-soft: rgba(212, 176, 106, 0.13);
-  --brand-glow: rgba(212, 176, 106, 0.28);
-  --brand-contrast: #080a0f;
+  --ink: #f5f7fb;
+  --ink-secondary: #cbd2e1;
+  --muted: #8b95aa;
+  --faint: #5e6a82;
 
-  --origin-bg: rgba(212, 176, 106, 0.1);
-  --origin-ink: #ebd094;
-  --origin-border: rgba(212, 176, 106, 0.34);
+  --brand: #38a1ff;
+  --brand-hover: #60b5ff;
+  --brand-bright: #60b5ff;
+  --brand-soft: rgba(56, 161, 255, 0.14);
+  --brand-glow: rgba(56, 161, 255, 0.28);
+  --brand-contrast: #090c12;
 
-  /* Starlight Ice-Blue to Champagne Brass Year Ramp */
-  --graph-y0: #4c5b70;
-  --graph-y1: #6b879e;
-  --graph-y2: #8fb4c9;
-  --graph-y3: #c7a96f;
-  --graph-y4: #ebd094;
+  --origin-bg: rgba(56, 161, 255, 0.12);
+  --origin-ink: #82c6ff;
+  --origin-border: rgba(56, 161, 255, 0.3);
+
+  --graph-y0: #29364a;
+  --graph-y1: #2b547d;
+  --graph-y2: #2f7ac0;
+  --graph-y3: #4ea5f5;
+  --graph-y4: #9ed4ff;
 
   --slate: #a8b7c7;
-  --accent-violet: #b9a4c9;
-  --accent-amber: #d4b06a;
-  --accent-rose: #d48989;
-  --accent-cyan: #8fb4c9;
+  --accent-violet: #9e9cff;
+  --accent-amber: #5cb0ff;
+  --accent-rose: #ff7a85;
+  --accent-cyan: #72c0ff;
 
-  --stroke: rgba(244, 239, 230, 0.09);
-  --stroke-strong: rgba(212, 176, 106, 0.28);
-  --divider: rgba(244, 239, 230, 0.06);
+  --stroke: rgba(255, 255, 255, 0.1);
+  --stroke-strong: rgba(255, 255, 255, 0.2);
+  --divider: rgba(255, 255, 255, 0.07);
 
-  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.36);
-  --shadow-sm: 0 2px 10px -2px rgba(0, 0, 0, 0.55);
-  --shadow-md: 0 14px 32px -10px rgba(0, 0, 0, 0.68);
-  --shadow-lg: 0 28px 60px -16px rgba(0, 0, 0, 0.82);
-  --shadow-search: 0 2px 6px rgba(0, 0, 0, 0.45), 0 24px 56px -14px rgba(0, 0, 0, 0.75), 0 0 0 1px rgba(212, 176, 106, 0.22);
+  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.32);
+  --shadow-sm: 0 2px 10px -2px rgba(0, 0, 0, 0.5);
+  --shadow-md: 0 14px 32px -10px rgba(0, 0, 0, 0.65);
+  --shadow-lg: 0 28px 60px -16px rgba(0, 0, 0, 0.78);
+  --shadow-search: var(--liquid-shadow);
 
   color-scheme: dark;
 }

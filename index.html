@@ -1,12 +1,12 @@
 <!doctype html>
-<html lang="zh-CN" data-theme="dark">
+<html lang="zh-CN" data-theme="light">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>PaperLens — Search For Paper, all you need is here</title>
     <meta
       name="description"
-      content="Search For Paper, all you need is here. 覆盖计算机、物理、生物、医学、文学、哲学、心理学与艺术人文的全学科免费学术检索与交互星图观察室。"
+      content="Search For Paper, all you need is here. 纯白液态玻璃学术检索与星图工作台：覆盖计算机、物理、生物、医学、文学、哲学、心理学与艺术人文。"
     />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -17,14 +17,14 @@
     <script>
       (function () {
         try {
-          var saved = localStorage.getItem('paperlens.theme.v2');
-          if (saved === 'light' || saved === 'dark') {
+          var saved = localStorage.getItem('paperlens.theme.v3');
+          if (saved === 'dark' || saved === 'light') {
             document.documentElement.dataset.theme = saved;
           } else {
-            document.documentElement.dataset.theme = 'dark';
+            document.documentElement.dataset.theme = 'light';
           }
         } catch (e) {
-          document.documentElement.dataset.theme = 'dark';
+          document.documentElement.dataset.theme = 'light';
         }
       })();
     </script>
