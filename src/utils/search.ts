@@ -695,11 +695,16 @@ export async function searchOpenAlex(options: GlobalSearchOptions): Promise<Glob
             () => searchEuropePMC({ ...options, openAccessOnly: true }, signal),
             () => searchCrossref(options, signal),
           ]
-        : [
-            () => searchCrossref(options, signal),
-            () => searchEuropePMC(options, signal),
-            () => searchDOAJ(options, signal),
-          ];
+        : ['literature', 'philosophy', 'psychology', 'humanities', 'economics'].includes(disciplineId)
+          ? [
+              () => searchCrossref(options, signal),
+              () => searchDOAJ(options, signal),
+            ]
+          : [
+              () => searchCrossref(options, signal),
+              () => searchDOAJ(options, signal),
+              () => searchEuropePMC(options, signal),
+            ];
 
   let lastErr: unknown;
   let result: GlobalSearchResult | null = null;
@@ -714,18 +719,40 @@ export async function searchOpenAlex(options: GlobalSearchOptions): Promise<Glob
   }
 
   if (!result) {
+    // Graceful fallback to curated classics for the requested discipline
+    const discObj = OPENALEX_DISCIPLINES.find((d) => d.id === disciplineId);
+    const localHits = CATALOG_PAPERS.filter((p) => {
+      if (discObj && discObj.id !== 'all' && p.category !== discObj.domainFallback) return false;
+      if (trimmed) return scorePaperMatch(p, trimmed) > 0;
+      return true;
+    }).sort((a, b) => b.impactScore - a.impactScore);
+    if (localHits.length > 0) {
+      return {
+        papers: localHits.slice(0, 12),
+        totalCount: localHits.length,
+        page: 1,
+        totalPages: 1,
+        sourceName: '典藏精选（在线源暂缓）',
+      };
+    }
     throw lastErr instanceof Error ? lastErr : new Error('所有免费学术检索源暂时无响应');
   }
 
-  // On page 1 of a non-empty search, prepend up to 2 matching curated interactive showcases
-  if (page === 1 && trimmed && !options.openAccessOnly) {
+  // On page 1, prepend up to 2–3 matching curated interactive showcases
+  if (page === 1 && !options.openAccessOnly) {
     const discObj = OPENALEX_DISCIPLINES.find((d) => d.id === disciplineId);
-    const matches = CATALOG_PAPERS.map((p) => ({ p, s: scorePaperMatch(p, trimmed) }))
-      .filter((x) => x.s >= 28)
-      .filter((x) => !discObj || discObj.id === 'all' || x.p.category === discObj.domainFallback || disciplineId === 'cs')
-      .sort((a, b) => b.s - a.s)
-      .slice(0, 2)
-      .map((x) => x.p);
+    const matches = trimmed
+      ? CATALOG_PAPERS.map((p) => ({ p, s: scorePaperMatch(p, trimmed) }))
+          .filter((x) => x.s >= 28)
+          .filter((x) => !discObj || discObj.id === 'all' || x.p.category === discObj.domainFallback || disciplineId === 'cs')
+          .sort((a, b) => b.s - a.s)
+          .slice(0, 2)
+          .map((x) => x.p)
+      : discObj && discObj.id !== 'all'
+        ? CATALOG_PAPERS.filter((p) => p.category === discObj.domainFallback)
+            .sort((a, b) => b.impactScore - a.impactScore)
+            .slice(0, 3)
+        : [];
 
     if (matches.length > 0) {
       const seenDois = new Set(matches.map((m) => m.doi?.toLowerCase()).filter(Boolean));
