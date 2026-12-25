@@ -1,30 +1,14 @@
 # PaperLens Design System (`DESIGN.md`)
 
-> 权威前端设计规范 · **Minimalist White & Apple Liquid Glass（极简纯白与液态玻璃光学系统）**。
-> 以纯净大面积留白 `#FFFFFF` 为主导，借由 **Apple iOS 26 / visionOS 液态玻璃材质**（`backdrop-filter: blur(26px) saturate(185%)`、双层镜面内高光边与冰蓝微折射光斑）塑造克制、清透的高级质感；严格遵循 4px 间距刻度与 Material Design 3 响应式断点。
+> 权威前端设计规范 · **Pure White & Monochrome Liquid Glass（极简纯白与克制液态玻璃）**。
+> 摒弃一切 AI 模板味（无发光圆点眉标、无渐变标题字、无花哨彩标、无塑料高光球、无 Bento 卡片堆砌）。以 **Dieter Rams / Apple / Read.cv** 的减法纪律，用大面积纯净 `#FFFFFF`、单一曜石墨色 `#1D1D1F` 与清透的液态玻璃折射材质确立恒久高级感。
 
 ---
 
-## 1. 视觉美学定位
+## 1. 视觉规范
 
-- **默认主题（Light — Pure White & Liquid Glass）**：
-  - 主导纯白底 `#FFFFFF` + 轻霜辅助 `#F5F7FA` + 曜石黑主字 `#0A0D14`
-  - 唯一纯净主色：**Apple Sapphire `#0071E3`**
-  - 液态玻璃光学材质：`--liquid-bg` / `--liquid-bg-strong` + `--liquid-blur: blur(26px) saturate(185%)` + 镜面高光内描边 `--liquid-shadow`
-  - 冰蓝晶滴星图年份渐变：`#DCE7F5` → `#ADC9EC` → `#69A2E4` → `#2276D6` → `#004EA8`
-- **深色主题（Dark — Smoked Liquid Glass）**：
-  - 冷静深海夜幕 `#090C12` + 烟熏玻璃卡片 + 天蓝 `#38A1FF`
-- **字体排印**：`Newsreader` 展示衬线（配冰蓝斜体副句）+ `Inter` / `Noto Sans SC` 界面正文 + `JetBrains Mono`（`tabular-nums`）。
-
----
-
-## 2. Design Tokens 与断点纪律
-- 间距刻度：`--space-05: 2px` .. `--space-16: 64px`（4px 基准）
-- 圆角刻度：`--radius-xs: 4px` · `--radius-sm: 6px` · `--radius-md: 10px` · `--radius-lg: 14px` · `--radius-xl: 18px` · `--radius-pill: 9999px`
-- 唯一允许的 `@media` 断点：`max-width: 1023px`、`max-width: 839px`、`max-width: 599px`。
-
----
-
-## 3. 验收标准
-1. `npm run typecheck; npm run build` 零错误通过；
-2. 直接在线上域名 `https://paper.dadaohuifu.cn/` 完成桌面端 `1440×900`（默认纯白液态玻璃 + 深色烟熏玻璃）与移动端 `390×844` 截图验收。
+- **默认主题（Light）**：纯白画布 `#FFFFFF` · 墨黑主字 `#1D1D1F` · 沉静灰副文 `#6E6E73` · 液态玻璃折射 `blur(28px) saturate(180%)` + 镜面内高光边。
+- **图谱色阶**：石墨灰至薄雾银单色渐变（`#E5E8ED` → `#C4CBD6` → `#8F99A8` → `#4D5666` → `#181C24`），扁平哑光圆点，杜绝塑料 3D 高光球。
+- **深色主题（Dark）**：深海玄黑 `#0B0D12` + 烟熏玻璃 + 银白渐变节点（`#2B313D` → `#F2F5F9`）。
+- **字体**：`Newsreader`（展示标题、索引条目）+ `Inter` / `Noto Sans SC`（正文界面）+ `JetBrains Mono`（年份、引用量，`tabular-nums`）。
+- **断点**：仅使用 Material Design 3 标准断点 `1023px` / `839px` / `599px`。

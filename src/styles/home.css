@@ -1,4 +1,4 @@
-/* Minimalist Pure White & Apple Liquid Glass Homepage */
+/* Radical Subtraction: Pure White + Monochrome Ink + Authentic Liquid Glass */
 .home-portal {
   position: relative;
   min-height: 100vh;
@@ -22,44 +22,51 @@
   background-position: right center;
   background-repeat: no-repeat;
   opacity: 0.96;
-  transition: opacity 0.35s var(--ease-out);
+  transition: opacity 0.3s var(--ease-out);
 }
 
 :root[data-theme='dark'] .home-art-backdrop {
-  opacity: 0.16;
-  filter: invert(1) hue-rotate(180deg) saturate(1.2);
+  opacity: 0.14;
+  filter: invert(1) grayscale(1);
 }
 
-/* Soft optical sheen keeping left side spotless pure white while letting glass ribbon refract right through the vitrine */
+/* Keeps left half spotless pure white while letting glass ribbon refract right through the right glass pane */
 .home-art-vignette {
   position: fixed;
   inset: 0;
   pointer-events: none;
   z-index: 1;
-  background:
-    linear-gradient(90deg, rgba(255, 255, 255, 0.72) 0%, rgba(255, 255, 255, 0.16) 44%, rgba(255, 255, 255, 0) 100%);
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0.85) 0%,
+    rgba(255, 255, 255, 0.25) 45%,
+    rgba(255, 255, 255, 0) 100%
+  );
 }
 
 :root[data-theme='dark'] .home-art-vignette {
-  background:
-    radial-gradient(ellipse 56% 56% at 72% 45%, rgba(56, 161, 255, 0.12) 0%, transparent 72%),
-    linear-gradient(90deg, rgba(9, 12, 18, 0.88) 0%, rgba(9, 12, 18, 0.58) 46%, rgba(9, 12, 18, 0.25) 100%);
+  background: linear-gradient(
+    90deg,
+    rgba(11, 13, 18, 0.88) 0%,
+    rgba(11, 13, 18, 0.56) 46%,
+    rgba(11, 13, 18, 0.2) 100%
+  );
 }
 
 /* Asymmetric 2-Column Stage */
 .home-split {
   position: relative;
   z-index: 10;
-  max-width: 1260px;
+  max-width: 1240px;
   width: 100%;
   margin: 0 auto;
   display: grid;
-  grid-template-columns: minmax(0, 1.04fr) minmax(0, 0.96fr);
-  gap: var(--space-12);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--space-16);
   align-items: center;
 }
 
-/* ---------------- Left Editorial Command Stage ---------------- */
+/* ---------------- Left Quiet Editorial Stage ---------------- */
 .home-left {
   display: flex;
   flex-direction: column;
@@ -67,102 +74,52 @@
   min-width: 0;
 }
 
-.home-eyebrow {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  padding: 5px var(--space-3);
-  margin-bottom: var(--space-5);
-  border-radius: var(--radius-pill);
-  border: 1px solid var(--liquid-border);
-  background: var(--liquid-bg);
-  backdrop-filter: var(--liquid-blur);
-  -webkit-backdrop-filter: var(--liquid-blur);
-  box-shadow: var(--liquid-shadow-sm);
-  font-family: var(--font-mono);
-  font-size: 0.66rem;
-  font-weight: 500;
-  letter-spacing: 0.1em;
-  color: var(--muted);
-}
-
-.home-eyebrow-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: var(--radius-pill);
-  background: var(--brand);
-  box-shadow: 0 0 8px var(--brand-glow);
-}
-
 .home-title {
-  margin: 0 0 var(--space-4);
+  margin: 0 0 var(--space-8);
   font-family: var(--font-display);
   font-size: var(--text-display);
-  font-weight: 500;
+  font-weight: 400;
   line-height: var(--lh-tight);
-  letter-spacing: -0.03em;
+  letter-spacing: -0.025em;
   color: var(--ink);
 }
 
 .home-title-italic {
   font-style: italic;
   font-weight: 400;
-  background: linear-gradient(110deg, var(--brand) 0%, #3b6ca8 60%, var(--ink-secondary) 115%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  -webkit-text-fill-color: transparent;
-}
-
-:root[data-theme='dark'] .home-title-italic {
-  background: linear-gradient(110deg, #9ed4ff 0%, #38a1ff 65%, #e2ecff 115%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  -webkit-text-fill-color: transparent;
-}
-
-.home-subtitle {
-  margin: 0 0 var(--space-6);
-  max-width: 560px;
-  font-size: var(--text-md);
-  line-height: var(--lh-base);
   color: var(--muted);
 }
 
-/* Liquid Glass Unified Command Card */
+/* Single-Row Frosted Liquid Glass Capsule Search Bar */
 .home-search-wrap {
   position: relative;
   width: 100%;
-  max-width: 600px;
+  max-width: 540px;
   z-index: 30;
 }
 
-.home-command-card {
+.home-capsule {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
   width: 100%;
-  border-radius: var(--radius-xl);
+  height: var(--control-search);
+  padding: 0 5px 0 var(--space-4);
+  border-radius: var(--radius-pill);
   border: 1px solid var(--liquid-border);
   background: var(--liquid-bg-strong);
   backdrop-filter: var(--liquid-blur);
   -webkit-backdrop-filter: var(--liquid-blur);
   box-shadow: var(--liquid-shadow);
-  overflow: hidden;
-  transition: box-shadow 0.2s var(--ease-out);
+  transition: box-shadow 0.18s var(--ease-out);
 }
 
-.home-command-card:focus-within {
+.home-capsule:focus-within {
   box-shadow: 0 0 0 3px var(--brand-soft), var(--liquid-shadow);
 }
 
-.home-command-top {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  height: var(--control-search);
-  padding: 0 var(--space-2) 0 var(--space-4);
-}
-
 .home-search-icon {
-  color: var(--brand);
-  opacity: 0.85;
+  color: var(--muted);
   flex-shrink: 0;
 }
 
@@ -199,80 +156,23 @@
 }
 
 .home-submit-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-15);
-  height: 40px;
-  padding: 0 var(--space-5);
-  border: 1px solid rgba(255, 255, 255, 0.34);
+  height: 42px;
+  padding: 0 var(--space-6);
+  border: none;
   border-radius: var(--radius-pill);
-  background: linear-gradient(180deg, var(--brand-bright) 0%, var(--brand) 100%);
+  background: var(--brand);
   color: var(--brand-contrast);
   font-size: var(--text-sm);
-  font-weight: 600;
+  font-weight: 500;
   flex-shrink: 0;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), 0 6px 16px -4px var(--brand-glow);
-  transition: filter 0.16s var(--ease-out), transform 0.12s var(--ease-out);
+  transition: background-color 0.15s var(--ease-out);
 }
 
 .home-submit-btn:hover {
-  filter: brightness(1.06);
+  background: var(--brand-hover);
 }
 
-.home-command-bar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-  height: 40px;
-  padding: 0 var(--space-3);
-  border-top: 1px solid var(--divider);
-  background: rgba(255, 255, 255, 0.35);
-}
-
-:root[data-theme='dark'] .home-command-bar {
-  background: rgba(255, 255, 255, 0.03);
-}
-
-.home-scope-tabs {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-}
-
-.home-scope-tabs button {
-  height: 26px;
-  padding: 0 var(--space-3);
-  border: none;
-  border-radius: var(--radius-pill);
-  background: transparent;
-  font-size: var(--text-xs);
-  font-weight: 500;
-  color: var(--muted);
-  transition: background-color 0.14s, color 0.14s, box-shadow 0.14s;
-}
-
-.home-scope-tabs button.is-active {
-  background: var(--surface);
-  color: var(--brand);
-  font-weight: 600;
-  box-shadow: var(--shadow-xs);
-}
-
-.home-key-hint {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  font-size: 0.7rem;
-  color: var(--faint);
-}
-
-.home-key-sep {
-  margin: 0 2px;
-}
-
-/* Autocomplete Liquid Glass Dropdown */
+/* Autocomplete Dropdown */
 .home-dropdown {
   position: absolute;
   top: calc(100% + var(--space-2));
@@ -297,8 +197,7 @@
   padding: var(--space-2) var(--space-4);
   border-bottom: 1px solid var(--divider);
   font-size: 0.7rem;
-  font-weight: 500;
-  color: var(--muted);
+  color: var(--faint);
 }
 
 .home-dropdown-item {
@@ -312,7 +211,6 @@
   border-bottom: 1px solid var(--divider);
   background: transparent;
   text-align: left;
-  transition: background-color 0.12s;
 }
 
 .home-dropdown-item:hover,
@@ -326,8 +224,9 @@
 }
 
 .home-dropdown-title {
-  font-size: var(--text-sm);
-  font-weight: 600;
+  font-family: var(--font-display);
+  font-size: 1rem;
+  font-weight: 500;
   color: var(--ink);
   white-space: nowrap;
   overflow: hidden;
@@ -337,20 +236,15 @@
 .home-dropdown-meta {
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
-  gap: var(--space-1);
-  margin-top: 2px;
+  gap: var(--space-15);
   font-size: 0.72rem;
   color: var(--muted);
   font-variant-numeric: tabular-nums;
 }
 
 .home-dropdown-action {
-  font-size: var(--text-xs);
-  font-weight: 600;
-  color: var(--brand);
-  white-space: nowrap;
-  flex-shrink: 0;
+  font-size: var(--text-sm);
+  color: var(--ink);
 }
 
 .home-dropdown-foot {
@@ -360,114 +254,118 @@
   align-items: center;
   justify-content: space-between;
   padding: var(--space-3) var(--space-4);
-  background: rgba(255, 255, 255, 0.35);
+  background: transparent;
   font-size: var(--text-xs);
-  font-weight: 500;
-  color: var(--brand);
-}
-
-:root[data-theme='dark'] .home-dropdown-foot {
-  background: rgba(255, 255, 255, 0.03);
-}
-
-/* 2x2 Liquid Glass Landmark Plates */
-.home-landmarks {
-  width: 100%;
-  max-width: 600px;
-  margin-top: var(--space-5);
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-2);
-}
-
-.home-landmark-card {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  text-align: left;
-  gap: 3px;
-  padding: var(--space-3) var(--space-3);
-  border-radius: var(--radius-md);
-  border: 1px solid var(--liquid-border);
-  background: var(--liquid-bg);
-  backdrop-filter: var(--liquid-blur);
-  -webkit-backdrop-filter: var(--liquid-blur);
-  box-shadow: var(--liquid-shadow-sm);
-  transition: transform 0.16s var(--ease-out), box-shadow 0.16s var(--ease-out), border-color 0.16s var(--ease-out);
-  min-width: 0;
-}
-
-.home-landmark-card:hover,
-.home-landmark-card.is-active {
-  border-color: var(--origin-border);
-  background: var(--liquid-bg-strong);
-  box-shadow: 0 0 0 1px var(--origin-border), var(--liquid-shadow-sm);
-  transform: translateY(-1.5px);
-}
-
-.home-landmark-top {
-  width: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  font-size: 0.7rem;
-  color: var(--muted);
-}
-
-.home-landmark-year {
-  font-family: var(--font-mono);
-  font-variant-numeric: tabular-nums;
-  color: var(--faint);
-}
-
-.home-landmark-card.is-active .home-landmark-year {
-  color: var(--brand);
-  font-weight: 600;
-}
-
-.home-landmark-title {
-  width: 100%;
-  font-family: var(--font-display);
-  font-size: 1.03rem;
-  font-weight: 500;
-  letter-spacing: -0.01em;
   color: var(--ink);
+  font-weight: 500;
+}
+
+.home-dropdown-foot:hover {
+  background: var(--brand-soft);
+}
+
+/* Serene Hairline Typographic Index List (replaces bento cards) */
+.home-index-list {
+  width: 100%;
+  max-width: 540px;
+  margin-top: var(--space-8);
+  border-top: 1px solid var(--divider);
+}
+
+.home-index-row {
+  width: 100%;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding: var(--space-3) 0;
+  border: none;
+  border-bottom: 1px solid var(--divider);
+  background: transparent;
+  text-align: left;
+  transition: opacity 0.14s, padding-left 0.16s var(--ease-out);
+}
+
+.home-index-row:hover,
+.home-index-row.is-active {
+  padding-left: var(--space-2);
+}
+
+.home-index-title {
+  font-family: var(--font-display);
+  font-size: 1.06rem;
+  font-weight: 400;
+  color: var(--muted);
+  transition: color 0.14s;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
-/* Quick Topics Row */
-.home-topics-row {
-  margin-top: var(--space-4);
+.home-index-row.is-active .home-index-title,
+.home-index-row:hover .home-index-title {
+  color: var(--ink);
+}
+
+.home-index-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+  font-size: var(--text-xs);
+  color: var(--faint);
+  flex-shrink: 0;
+}
+
+.home-index-year {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.home-index-row.is-active .home-index-year {
+  color: var(--ink);
+}
+
+/* Single Quiet Utility Line */
+.home-quiet-meta {
+  margin-top: var(--space-6);
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-15) var(--space-2);
-}
-
-.home-topics-label {
+  gap: var(--space-2) var(--space-3);
   font-size: var(--text-xs);
   color: var(--faint);
 }
 
-.home-topic-link {
+.home-scope-inline,
+.home-topics-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.home-scope-inline button,
+.home-topics-inline button {
   border: none;
   background: transparent;
-  padding: 2px var(--space-2);
-  border-radius: var(--radius-pill);
+  padding: 0;
   font-size: var(--text-xs);
+  color: var(--muted);
+  transition: color 0.14s;
+}
+
+.home-scope-inline button:hover,
+.home-topics-inline button:hover,
+.home-scope-inline button.is-active {
+  color: var(--ink);
   font-weight: 500;
-  color: var(--ink-secondary);
-  transition: color 0.14s, background-color 0.14s;
 }
 
-.home-topic-link:hover {
-  color: var(--brand);
-  background: var(--brand-soft);
+.home-scope-inline button.is-active {
+  text-decoration: underline;
+  text-underline-offset: 4px;
 }
 
-/* ---------------- Right Column: Liquid Glass Crystal Astrolabe Vitrine ---------------- */
+/* ---------------- Right Frosted Liquid Glass Constellation Sheet ---------------- */
 .home-right {
   min-width: 0;
   display: flex;
@@ -476,8 +374,8 @@
 
 .home-specimen {
   width: 100%;
-  max-width: 550px;
-  border-radius: 26px;
+  max-width: 540px;
+  border-radius: 28px;
   border: 1px solid var(--liquid-border);
   background: var(--liquid-bg);
   backdrop-filter: var(--liquid-blur);
@@ -489,48 +387,19 @@
 }
 
 .specimen-head {
-  height: 48px;
-  padding: 0 var(--space-5);
+  height: 50px;
+  padding: 0 var(--space-6);
   border-bottom: 1px solid var(--divider);
-  background: rgba(255, 255, 255, 0.36);
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
 }
 
-:root[data-theme='dark'] .specimen-head {
-  background: rgba(255, 255, 255, 0.03);
-}
-
-.specimen-head-left {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  min-width: 0;
-}
-
-.specimen-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: var(--radius-pill);
-  background: var(--brand);
-  box-shadow: 0 0 8px var(--brand-glow);
-  flex-shrink: 0;
-}
-
-.specimen-head-label {
-  font-family: var(--font-mono);
-  font-size: 0.64rem;
-  font-weight: 600;
-  letter-spacing: 0.1em;
-  color: var(--brand);
-  flex-shrink: 0;
-}
-
 .specimen-head-title {
-  font-size: var(--text-xs);
-  font-weight: 600;
+  font-family: var(--font-display);
+  font-size: 1rem;
+  font-weight: 500;
   color: var(--ink);
   white-space: nowrap;
   overflow: hidden;
@@ -541,37 +410,25 @@
   display: inline-flex;
   align-items: center;
   gap: 3px;
-  border: 1px solid var(--origin-border);
-  border-radius: var(--radius-pill);
-  background: rgba(255, 255, 255, 0.65);
-  padding: 4px var(--space-3);
-  font-size: 0.72rem;
-  font-weight: 600;
-  color: var(--brand);
+  border: none;
+  background: transparent;
+  padding: 0;
+  font-size: var(--text-xs);
+  font-weight: 500;
+  color: var(--muted);
   white-space: nowrap;
   flex-shrink: 0;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9);
-}
-
-:root[data-theme='dark'] .specimen-open-btn {
-  background: rgba(56, 161, 255, 0.12);
-  box-shadow: none;
+  transition: color 0.14s;
 }
 
 .specimen-open-btn:hover {
-  background: var(--brand);
-  color: var(--brand-contrast);
-  border-color: var(--brand);
+  color: var(--ink);
 }
 
 .specimen-canvas {
   position: relative;
   width: 100%;
-  background: radial-gradient(ellipse 68% 64% at 50% 48%, rgba(255, 255, 255, 0.45) 0%, rgba(215, 232, 252, 0.18) 100%);
-}
-
-:root[data-theme='dark'] .specimen-canvas {
-  background: radial-gradient(ellipse 68% 64% at 50% 48%, rgba(56, 161, 255, 0.08) 0%, transparent 72%);
+  background: transparent;
 }
 
 .specimen-svg {
@@ -580,20 +437,13 @@
   display: block;
 }
 
-.specimen-deg {
-  font-family: var(--font-mono);
-  font-size: 8px;
-  fill: var(--faint);
-  letter-spacing: 0.04em;
-}
-
 .specimen-node {
   cursor: pointer;
 }
 
 .specimen-origin-year {
   font-family: var(--font-mono);
-  font-size: 9.5px;
+  font-size: 9px;
   font-weight: 600;
   pointer-events: none;
 }
@@ -601,88 +451,45 @@
 .specimen-label {
   font-family: var(--font-sans);
   font-size: 10px;
-  font-weight: 600;
+  font-weight: 500;
   fill: var(--ink-secondary);
   paint-order: stroke;
-  stroke: rgba(255, 255, 255, 0.92);
-  stroke-width: 3.5px;
+  stroke: rgba(255, 255, 255, 0.85);
+  stroke-width: 3px;
   stroke-linejoin: round;
   pointer-events: none;
 }
 
 :root[data-theme='dark'] .specimen-label {
-  stroke: #0d121d;
+  stroke: rgba(15, 19, 26, 0.85);
 }
 
 .specimen-label.is-origin {
   font-family: var(--font-display);
   font-size: 12px;
-  font-weight: 600;
-  fill: var(--origin-ink);
+  font-weight: 500;
+  fill: var(--ink);
 }
 
 .specimen-label.is-active {
-  fill: var(--brand);
+  fill: var(--ink);
+  font-weight: 600;
 }
 
 .specimen-foot {
-  min-height: 46px;
-  padding: var(--space-2) var(--space-5);
+  min-height: 44px;
+  padding: var(--space-2) var(--space-6);
   border-top: 1px solid var(--divider);
-  background: rgba(255, 255, 255, 0.36);
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-}
-
-:root[data-theme='dark'] .specimen-foot {
-  background: rgba(255, 255, 255, 0.03);
-}
-
-.specimen-ticker {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  min-width: 0;
-  flex: 1;
-}
-
-.specimen-rel-badge {
-  padding: 2px var(--space-2);
-  border-radius: var(--radius-pill);
-  border: 1px solid var(--origin-border);
-  background: var(--origin-bg);
-  color: var(--brand);
-  font-size: 0.68rem;
-  font-weight: 600;
-  white-space: nowrap;
-  flex-shrink: 0;
 }
 
 .specimen-ticker-text {
   font-size: 0.72rem;
-  color: var(--ink-secondary);
+  color: var(--muted);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-}
-
-.specimen-mini-ramp {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  font-family: var(--font-mono);
-  font-size: 0.65rem;
-  color: var(--muted);
-  flex-shrink: 0;
-}
-
-.specimen-mini-ramp i {
-  display: inline-block;
-  width: 44px;
-  height: 5px;
-  border-radius: var(--radius-pill);
 }
 
 /* Quiet Bottom Footer */
@@ -695,11 +502,10 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: var(--space-5);
+  gap: var(--space-4);
   padding: var(--space-3) var(--gutter);
   font-family: var(--font-mono);
   font-size: 0.68rem;
-  letter-spacing: 0.03em;
   color: var(--faint);
 }
 
@@ -712,8 +518,7 @@
 }
 
 .home-footer-btn:hover {
-  color: var(--brand);
-  text-decoration: underline;
+  color: var(--ink);
 }
 
 /* Material Design 3 Breakpoints */
@@ -726,24 +531,24 @@
   }
   .home-split {
     grid-template-columns: 1fr;
-    gap: var(--space-8);
+    gap: var(--space-10);
   }
   .home-left {
     align-items: center;
     text-align: center;
   }
-  .home-subtitle {
-    margin-left: auto;
-    margin-right: auto;
+  .home-index-list,
+  .home-search-wrap {
+    max-width: 560px;
+  }
+  .home-quiet-meta {
+    justify-content: center;
   }
   .home-specimen {
-    max-width: 600px;
+    max-width: 560px;
   }
   .specimen-svg {
-    height: 330px;
-  }
-  .home-topics-row {
-    justify-content: center;
+    height: 320px;
   }
 }
 
@@ -761,34 +566,23 @@
     padding-top: calc(var(--nav-h) + var(--space-5));
   }
   .home-title {
-    font-size: 2.2rem;
-  }
-  .home-eyebrow {
-    font-size: 0.58rem;
-    padding: 4px var(--space-2);
-    letter-spacing: 0.06em;
-  }
-  .home-command-top {
-    padding-left: var(--space-3);
+    font-size: 2.25rem;
+    margin-bottom: var(--space-6);
   }
   .home-search-input {
     font-size: var(--text-sm);
   }
   .home-submit-btn {
-    padding: 0 var(--space-3);
+    padding: 0 var(--space-4);
     font-size: var(--text-xs);
   }
-  .home-key-hint {
-    display: none;
+  .home-index-title {
+    font-size: 0.98rem;
   }
-  .home-landmarks {
-    grid-template-columns: 1fr;
-  }
-  .specimen-head-label,
-  .specimen-mini-ramp {
+  .home-meta-dot {
     display: none;
   }
   .specimen-svg {
-    height: 290px;
+    height: 280px;
   }
 }
