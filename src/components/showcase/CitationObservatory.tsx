@@ -26,7 +26,7 @@ export function CitationObservatory({ paper }: { paper: Paper }) {
   const areaPath = `${linePath} L ${coords[coords.length - 1].x} 138 L ${coords[0].x} 138 Z`;
 
   return (
-    <div className="sc-card" style={{ padding: 20 }}>
+    <div className="dr-card">
       <div className="cite-chart-header">
         <div>
           <div style={{ fontSize: '0.7rem', fontWeight: 600, color: 'var(--faint)', fontFamily: 'var(--font-mono)', letterSpacing: '0.06em' }}>

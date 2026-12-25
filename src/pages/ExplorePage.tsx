@@ -219,13 +219,13 @@ export function ExplorePage({
         </div>
 
         <div className="explore-source-bar">
-          <div className="home-chips" style={{ marginTop: 0 }}>
-            <span className="home-chips-label">常阅：</span>
+          <div className="explore-chips">
+            <span>热门：</span>
             {POPULAR_QUERIES.slice(0, 6).map((q) => (
               <button
                 key={q.label}
                 type="button"
-                className="home-chip"
+                className="explore-chip"
                 onClick={() => {
                   setFilters((prev) => ({ ...prev, query: q.query }));
                   setRemotePage(1);
@@ -481,10 +481,9 @@ export function ExplorePage({
           ) : (
             <>
               <div className={view === 'grid' ? 'papers-grid' : 'papers-list'}>
-                {results.map((paper, idx) => {
+                {results.map((paper) => {
                   const isSaved = savedIds.includes(paper.id);
                   const isCompared = compareIds.includes(paper.id);
-                  const rowNum = String((mode === 'openalex' ? (remotePage - 1) * 12 : 0) + idx + 1).padStart(2, '0');
                   return (
                     <article
                       key={paper.id}
@@ -493,10 +492,7 @@ export function ExplorePage({
                     >
                       <div className="paper-card-top">
                         <div className="paper-card-meta-left">
-                          <span>NO. {rowNum}</span>
-                          <span>/</span>
                           <DomainBadge domain={paper.category} theme={theme} />
-                          <span>/</span>
                           <span>{paper.venue} · {paper.year}</span>
                           {paper.isOpenAccess && <span className="oa-tag">OA 免费全文</span>}
                         </div>
@@ -517,10 +513,16 @@ export function ExplorePage({
                           {paper.source === 'curated' && (
                             <span className="paper-card-stat">精读 {paper.readingMinutes} min</span>
                           )}
-                          <span className="paper-card-stat">含关联星图</span>
                         </div>
 
                         <div className="paper-card-actions">
+                          <button
+                            type="button"
+                            className="card-action-btn is-graph"
+                            onClick={() => onNavigate({ page: 'paper', id: paper.id })}
+                          >
+                            构建星图 →
+                          </button>
                           {paper.pdfUrl && (
                             <a href={paper.pdfUrl} target="_blank" rel="noreferrer" className="card-action-btn">
                               PDF ↗

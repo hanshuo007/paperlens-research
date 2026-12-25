@@ -26,45 +26,41 @@
   font-size: var(--text-md);
 }
 
-/* Hairline Topics Curation Grid */
+/* Clean Topics Curation Grid */
 .topics-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  border-bottom: 1px solid var(--divider);
+  gap: var(--space-4);
 }
 
 .topic-card {
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
-  padding: var(--space-6);
-  border: none;
-  border-right: 1px solid var(--divider);
-  border-bottom: 1px solid var(--divider);
-  background: transparent;
+  padding: var(--space-5);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--stroke);
+  background: var(--surface);
   text-align: left;
-  transition: background-color 0.16s var(--ease-out);
-}
-
-.topic-card:nth-child(3n) {
-  border-right: none;
+  transition: border-color 0.16s var(--ease-out), box-shadow 0.16s var(--ease-out);
 }
 
 .topic-card:hover {
-  background: var(--surface);
+  border-color: var(--brand);
+  box-shadow: var(--shadow-sm);
 }
 
 .topic-card-accent {
-  width: var(--space-6);
-  height: 2px;
+  width: var(--space-8);
+  height: 3px;
+  border-radius: var(--radius-pill);
   background: var(--brand);
 }
 
 .topic-card h3 {
   margin: 0;
-  font-family: var(--font-serif);
-  font-size: 1.32rem;
-  font-weight: 600;
+  font-size: 1.15rem;
+  font-weight: 700;
 }
 
 .topic-card p {
@@ -341,12 +337,6 @@
   .topics-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .topic-card:nth-child(3n) {
-    border-right: 1px solid var(--divider);
-  }
-  .topic-card:nth-child(2n) {
-    border-right: none;
-  }
 }
 
 @media (max-width: 839px) {
@@ -361,11 +351,5 @@
 @media (max-width: 599px) {
   .topics-grid {
     grid-template-columns: 1fr;
-  }
-  .topic-card,
-  .topic-card:nth-child(2n),
-  .topic-card:nth-child(3n) {
-    border-right: none;
-    padding: var(--space-5) 0;
   }
 }

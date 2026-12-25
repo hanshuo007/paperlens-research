@@ -81,19 +81,16 @@ export function SavedPage({
         </div>
       ) : (
         <div className="papers-list">
-          {papers.map((paper, idx) => {
+          {papers.map((paper) => {
             const isRead = readIds.includes(paper.id);
             const hasNote = Boolean(notes[paper.id]?.trim());
             return (
               <article key={paper.id} className="paper-card" onClick={() => onNavigate({ page: 'paper', id: paper.id })}>
                 <div className="paper-card-top">
                   <div className="paper-card-meta-left">
-                    <span>NO. {String(idx + 1).padStart(2, '0')}</span>
-                    <span>/</span>
                     <DomainBadge domain={paper.category} theme={theme} />
-                    <span>/</span>
-                    <span>{paper.venue}</span>
-                    {hasNote && <span className="oa-tag">含批注</span>}
+                    <span>{paper.venue} · {paper.year}</span>
+                    {hasNote && <span className="oa-tag">含笔记</span>}
                   </div>
                 </div>
                 <div className="paper-card-body">

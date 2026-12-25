@@ -1,409 +1,606 @@
+import { HelpCircle, LocateFixed, Minus, Plus } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { DOMAINS } from '../../data/domains';
 import type { Paper } from '../../types/paper';
-import { buildCuratedStarNodes, fetchLiveRelatedPapers, type StarLinkNode } from '../../utils/search';
+import type { StarGraphEdge, StarLinkNode } from '../../utils/search';
 
 interface StarConstellationProps {
-  paper: Paper;
-  compareIds: string[];
-  onOpenPaper: (id: string) => void;
-  onToggleCompare: (id: string) => void;
+  origin: Paper;
+  nodes: StarLinkNode[];
+  edges: StarGraphEdge[];
+  theme: 'light' | 'dark';
+  loading?: boolean;
+  selectedId: string;
+  hoveredId: string | null;
+  onSelect: (id: string) => void;
+  onHover: (id: string | null) => void;
+  onPivot: (id: string) => void;
 }
-
-const REL_META: Record<
-  StarLinkNode['relation'],
-  { label: string; colorVar: string; radiusRatio: number }
-> = {
-  foundation: { label: '思想溯源', colorVar: 'var(--slate)', radiusRatio: 0.62 },
-  peer: { label: '同期对照', colorVar: 'var(--accent-amber)', radiusRatio: 0.72 },
-  descendant: { label: '后续演进', colorVar: 'var(--brand)', radiusRatio: 0.64 },
-  cross: { label: '跨界共振', colorVar: 'var(--accent-violet)', radiusRatio: 0.84 },
-};
 
 interface Pos {
   x: number;
   y: number;
 }
 
-const CX = 360;
-const CY = 250;
-const MAX_R = 205;
+const LIGHT_STOPS = [
+  [220, 228, 227], // #dce4e3
+  [180, 201, 201], // #b4c9c9
+  [125, 162, 163], // #7da2a3
+  [70, 120, 122],  // #46787a
+  [23, 74, 77],    // #174a4d
+];
 
-function computeInitialPositions(nodes: StarLinkNode[]): Record<string, Pos> {
-  const pos: Record<string, Pos> = {};
-  const count = nodes.length || 1;
-  // Distribute satellites artfully around the astrolabe rings with angular balance
-  nodes.forEach((n, idx) => {
-    const baseAngle = -Math.PI / 2 + (idx / count) * Math.PI * 2;
-    const jitterAngle = baseAngle + ((idx % 2 === 0 ? 1 : -1) * 0.08);
-    const meta = REL_META[n.relation];
-    const r = MAX_R * (meta.radiusRatio - (n.strength - 0.6) * 0.14);
-    pos[n.id] = {
-      x: CX + Math.cos(jitterAngle) * r,
-      y: CY + Math.sin(jitterAngle) * r,
-    };
-  });
-  return pos;
+const DARK_STOPS = [
+  [51, 65, 85],    // #334155
+  [42, 83, 89],    // #2a5359
+  [36, 114, 118],  // #247276
+  [42, 157, 159],  // #2a9d9f
+  [94, 234, 212],  // #5eead4
+];
+
+function lerpColor(t: number, theme: 'light' | 'dark'): string {
+  const stops = theme === 'dark' ? DARK_STOPS : LIGHT_STOPS;
+  const clamped = Math.max(0, Math.min(1, t));
+  const scaled = clamped * (stops.length - 1);
+  const idx = Math.min(stops.length - 2, Math.floor(scaled));
+  const local = scaled - idx;
+  const a = stops[idx];
+  const b = stops[idx + 1];
+  const r = Math.round(a[0] + (b[0] - a[0]) * local);
+  const g = Math.round(a[1] + (b[1] - a[1]) * local);
+  const bl = Math.round(a[2] + (b[2] - a[2]) * local);
+  return `rgb(${r}, ${g}, ${bl})`;
 }
 
-function shortTitle(title: string, max = 18): string {
+function hashStr(str: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < str.length; i++) {
+    h ^= str.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return (h >>> 0) / 4294967295;
+}
+
+function nodeRadius(cites: number, isOrigin: boolean): number {
+  if (isOrigin) return 24;
+  const r = 9 + Math.log10(Math.max(10, cites + 10)) * 2.9;
+  return Math.max(11, Math.min(23, r));
+}
+
+function firstAuthorShort(authors: string[]): string {
+  const first = authors[0] || 'Anon';
+  const parts = first.trim().split(/\s+/);
+  const last = parts[parts.length - 1] || first;
+  return last.length > 14 ? `${last.slice(0, 12)}…` : last;
+}
+
+function shortPaperLabel(title: string, max = 18): string {
   const base = title.split(':')[0].split('(')[0].trim();
   return base.length > max ? `${base.slice(0, max - 1)}…` : base;
 }
 
-function nodeRadius(cites: number): number {
-  const r = 7 + Math.log10(Math.max(10, cites + 10)) * 2.4;
-  return Math.max(9, Math.min(18, r));
-}
+const WORLD_W = 860;
+const WORLD_H = 620;
+const CX = WORLD_W / 2;
+const CY = WORLD_H / 2;
 
-export function StarConstellation({
-  paper,
-  compareIds,
-  onOpenPaper,
-  onToggleCompare,
-}: StarConstellationProps) {
-  const [allNodes, setAllNodes] = useState<StarLinkNode[]>(() => buildCuratedStarNodes(paper));
-  const [loadingLive, setLoadingLive] = useState(false);
-  const [filterRel, setFilterRel] = useState<'all' | StarLinkNode['relation']>('all');
-  const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [hoveredId, setHoveredId] = useState<string | null>(null);
-  const [positions, setPositions] = useState<Record<string, Pos>>({});
-  const [zoom, setZoom] = useState(1);
+function computeForceLayout(
+  origin: Paper,
+  satellites: StarLinkNode[],
+  edges: StarGraphEdge[]
+): Record<string, Pos> {
+  const all = [
+    { id: origin.id, r: nodeRadius(origin.cites, true), isOrigin: true },
+    ...satellites.map((n) => ({ id: n.id, r: nodeRadius(n.paper.cites, false), isOrigin: false })),
+  ];
+  const idxById = new Map(all.map((a, i) => [a.id, i]));
+  const N = all.length;
 
-  const svgRef = useRef<SVGSVGElement>(null);
-  const draggingRef = useRef<{ id: string; moved: boolean } | null>(null);
+  const px = new Float64Array(N);
+  const py = new Float64Array(N);
+  const vx = new Float64Array(N);
+  const vy = new Float64Array(N);
 
-  useEffect(() => {
-    let active = true;
-    const initial = buildCuratedStarNodes(paper);
-    setAllNodes(initial);
-    setPositions(computeInitialPositions(initial));
-    setSelectedId(initial[0]?.id ?? null);
-    setFilterRel('all');
-    setZoom(1);
-
-    if (paper.source !== 'curated') {
-      setLoadingLive(true);
-      fetchLiveRelatedPapers(paper).then((live) => {
-        if (!active) return;
-        setAllNodes(live);
-        setPositions(computeInitialPositions(live));
-        setSelectedId(live[0]?.id ?? null);
-        setLoadingLive(false);
-      });
+  // Deterministic circular/golden-angle seed
+  const satCount = Math.max(1, satellites.length);
+  all.forEach((item, i) => {
+    if (item.isOrigin) {
+      px[i] = CX;
+      py[i] = CY;
     } else {
-      setLoadingLive(false);
+      const satIdx = i - 1;
+      const angle = (satIdx / satCount) * Math.PI * 2 - Math.PI / 2 + (hashStr(item.id) - 0.5) * 0.25;
+      const dist = 135 + hashStr(item.id + '_d') * 115;
+      px[i] = CX + Math.cos(angle) * dist;
+      py[i] = CY + Math.sin(angle) * dist;
+    }
+  });
+
+  const edgePairs = edges
+    .map((e) => ({
+      u: idxById.get(e.source) ?? -1,
+      v: idxById.get(e.target) ?? -1,
+      w: e.weight,
+      kind: e.kind,
+    }))
+    .filter((e) => e.u >= 0 && e.v >= 0);
+
+  // 180 synchronous force-directed iterations
+  for (let step = 0; step < 180; step++) {
+    const temp = 1 - step / 210;
+
+    // Pairwise Coulomb repulsion
+    for (let i = 0; i < N; i++) {
+      for (let j = i + 1; j < N; j++) {
+        let dx = px[j] - px[i];
+        let dy = py[j] - py[i];
+        let dist2 = dx * dx + dy * dy;
+        if (dist2 < 1) {
+          dx = 1;
+          dy = 0.5;
+          dist2 = 1.25;
+        }
+        const dist = Math.sqrt(dist2);
+        const rep = (16500 / dist2) * temp;
+        const fx = (dx / dist) * rep;
+        const fy = (dy / dist) * rep;
+        vx[i] -= fx;
+        vy[i] -= fy;
+        vx[j] += fx;
+        vy[j] += fy;
+      }
     }
 
-    return () => {
-      active = false;
-    };
-  }, [paper]);
+    // Spring attraction along edges
+    for (const e of edgePairs) {
+      const dx = px[e.v] - px[e.u];
+      const dy = py[e.v] - py[e.u];
+      const dist = Math.sqrt(dx * dx + dy * dy) || 1;
+      const ideal = e.kind === 'origin' ? 145 + (1 - e.w) * 135 : 125 + (1 - e.w) * 90;
+      const k = e.kind === 'origin' ? 0.032 : 0.018;
+      const force = (dist - ideal) * k * (0.6 + e.w * 0.6);
+      const fx = (dx / dist) * force;
+      const fy = (dy / dist) * force;
+      vx[e.u] += fx;
+      vy[e.u] += fy;
+      vx[e.v] -= fx;
+      vy[e.v] -= fy;
+    }
 
-  const visibleNodes = useMemo(
-    () => (filterRel === 'all' ? allNodes : allNodes.filter((n) => n.relation === filterRel)),
-    [allNodes, filterRel]
-  );
+    // Gentle centering gravity (pin origin softly toward center)
+    for (let i = 0; i < N; i++) {
+      const g = all[i].isOrigin ? 0.14 : 0.018;
+      vx[i] += (CX - px[i]) * g;
+      vy[i] += (CY - py[i]) * g;
 
-  // Subtle inter-satellite links between nodes sharing the same domain or concepts
-  const secondaryEdges = useMemo(() => {
-    const edges: Array<{ a: string; b: string }> = [];
-    for (let i = 0; i < visibleNodes.length; i++) {
-      for (let j = i + 1; j < visibleNodes.length; j++) {
-        const na = visibleNodes[i];
-        const nb = visibleNodes[j];
-        const sameCat = na.paper.category === nb.paper.category;
-        const conceptHit = na.sharedConcepts.some((c) => nb.sharedConcepts.includes(c));
-        if (sameCat && conceptHit && edges.length < 10) {
-          edges.push({ a: na.id, b: nb.id });
+      // Apply damped velocity
+      vx[i] *= 0.72;
+      vy[i] *= 0.72;
+      const mag = Math.sqrt(vx[i] * vx[i] + vy[i] * vy[i]);
+      const cap = 28;
+      if (mag > cap) {
+        vx[i] = (vx[i] / mag) * cap;
+        vy[i] = (vy[i] / mag) * cap;
+      }
+      px[i] += vx[i];
+      py[i] += vy[i];
+    }
+
+    // Elliptical collision separation accounting for label clearance beneath each node
+    for (let pass = 0; pass < 3; pass++) {
+      for (let i = 0; i < N; i++) {
+        for (let j = i + 1; j < N; j++) {
+          const originPad = all[i].isOrigin || all[j].isOrigin ? 18 : 0;
+          const minX = all[i].r + all[j].r + 58 + originPad;
+          const minY = all[i].r + all[j].r + 42 + originPad;
+          const dx = px[j] - px[i];
+          const dy = py[j] - py[i];
+          const nx = dx / minX;
+          const ny = dy / minY;
+          const d2 = nx * nx + ny * ny;
+          if (d2 < 1) {
+            const d = Math.sqrt(d2) || 0.01;
+            const push = (1 - d) * 0.55;
+            const ox = (nx / d) * push * minX;
+            const oy = (ny / d) * push * minY;
+            if (!all[i].isOrigin) {
+              px[i] -= ox * 0.5;
+              py[i] -= oy * 0.5;
+            }
+            if (!all[j].isOrigin) {
+              px[j] += ox * 0.5;
+              py[j] += oy * 0.5;
+            }
+          }
         }
       }
     }
-    return edges;
-  }, [visibleNodes]);
+  }
 
-  const activeNode =
-    visibleNodes.find((n) => n.id === hoveredId) ||
-    visibleNodes.find((n) => n.id === selectedId) ||
-    visibleNodes[0] ||
-    null;
+  // Clamp softly inside wide bounds so labels never clip off the fitted viewport
+  const result: Record<string, Pos> = {};
+  all.forEach((item, i) => {
+    result[item.id] = {
+      x: Math.round(px[i] * 10) / 10,
+      y: Math.round(py[i] * 10) / 10,
+    };
+  });
+  return result;
+}
 
-  const counts = useMemo(() => {
-    const c = { all: allNodes.length, foundation: 0, peer: 0, descendant: 0, cross: 0 };
-    allNodes.forEach((n) => {
-      c[n.relation] += 1;
+export function StarConstellation({
+  origin,
+  nodes,
+  edges,
+  theme,
+  loading = false,
+  selectedId,
+  hoveredId,
+  onSelect,
+  onHover,
+  onPivot,
+}: StarConstellationProps) {
+  const [positions, setPositions] = useState<Record<string, Pos>>(() =>
+    computeForceLayout(origin, nodes, edges)
+  );
+  const [pan, setPan] = useState<Pos>({ x: 0, y: 0 });
+  const [zoom, setZoom] = useState(1);
+  const [showHelp, setShowHelp] = useState(false);
+
+  const svgRef = useRef<SVGSVGElement>(null);
+  const dragStateRef = useRef<{
+    mode: 'node' | 'pan';
+    id?: string;
+    startClientX: number;
+    startClientY: number;
+    startPan: Pos;
+    moved: boolean;
+  } | null>(null);
+
+  // Re-run deterministic layout when origin or satellite set changes
+  const layoutKey = `${origin.id}|${nodes.map((n) => n.id).join(',')}`;
+  useEffect(() => {
+    setPositions(computeForceLayout(origin, nodes, edges));
+    setPan({ x: 0, y: 0 });
+    setZoom(1);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [layoutKey]);
+
+  const yearBounds = useMemo(() => {
+    const years = [origin.year, ...nodes.map((n) => n.paper.year)].filter((y) => y > 1800);
+    const minY = years.length ? Math.min(...years) : 2015;
+    const maxY = years.length ? Math.max(...years) : 2026;
+    return { min: minY, max: maxY === minY ? minY + 1 : maxY };
+  }, [origin.year, nodes]);
+
+  // Compute fitted viewBox from current node bounding box
+  const baseBox = useMemo(() => {
+    const pts = Object.values(positions);
+    if (!pts.length) return { x: 0, y: 0, w: WORLD_W, h: WORLD_H };
+    let minX = Infinity;
+    let maxX = -Infinity;
+    let minY = Infinity;
+    let maxY = -Infinity;
+    pts.forEach((p) => {
+      if (p.x < minX) minX = p.x;
+      if (p.x > maxX) maxX = p.x;
+      if (p.y < minY) minY = p.y;
+      if (p.y > maxY) maxY = p.y;
     });
-    return c;
-  }, [allNodes]);
+    const padX = 110;
+    const padTop = 76;
+    const padBottom = 118;
+    return {
+      x: minX - padX,
+      y: minY - padTop,
+      w: Math.max(540, maxX - minX + padX * 2),
+      h: Math.max(420, maxY - minY + padTop + padBottom),
+    };
+  }, [positions]);
 
-  // Smooth SVG coordinate dragging
-  const clientToSvg = (clientX: number, clientY: number): Pos => {
+  const activeId = hoveredId || selectedId || origin.id;
+
+  const connectedToActive = useMemo(() => {
+    const set = new Set<string>([activeId]);
+    edges.forEach((e) => {
+      if (e.source === activeId) set.add(e.target);
+      if (e.target === activeId) set.add(e.source);
+    });
+    return set;
+  }, [edges, activeId]);
+
+  const viewBox = useMemo(() => {
+    const vbW = baseBox.w / zoom;
+    const vbH = baseBox.h / zoom;
+    const cx = baseBox.x + baseBox.w / 2 + pan.x;
+    const cy = baseBox.y + baseBox.h / 2 + pan.y;
+    return { x: cx - vbW / 2, y: cy - vbH / 2, w: vbW, h: vbH };
+  }, [baseBox, zoom, pan]);
+
+  const clientToWorld = (clientX: number, clientY: number): Pos => {
     const svg = svgRef.current;
     if (!svg) return { x: CX, y: CY };
     const rect = svg.getBoundingClientRect();
-    const vbW = 720 / zoom;
-    const vbH = 500 / zoom;
-    const vbX = CX - vbW / 2;
-    const vbY = CY - vbH / 2;
+    const scale = Math.max(viewBox.w / rect.width, viewBox.h / rect.height);
+    const drawnW = rect.width * scale;
+    const drawnH = rect.height * scale;
+    const ox = viewBox.x - (drawnW - viewBox.w) / 2;
+    const oy = viewBox.y - (drawnH - viewBox.h) / 2;
     return {
-      x: vbX + ((clientX - rect.left) / rect.width) * vbW,
-      y: vbY + ((clientY - rect.top) / rect.height) * vbH,
+      x: ox + (clientX - rect.left) * scale,
+      y: oy + (clientY - rect.top) * scale,
     };
   };
 
   const handlePointerMove = (e: React.PointerEvent<SVGSVGElement>) => {
-    if (!draggingRef.current) return;
-    const pt = clientToSvg(e.clientX, e.clientY);
-    const clampedX = Math.max(54, Math.min(666, pt.x));
-    const clampedY = Math.max(46, Math.min(454, pt.y));
-    draggingRef.current.moved = true;
-    const dragId = draggingRef.current.id;
-    setPositions((prev) => ({ ...prev, [dragId]: { x: clampedX, y: clampedY } }));
+    const st = dragStateRef.current;
+    if (!st) return;
+    const dxPx = e.clientX - st.startClientX;
+    const dyPx = e.clientY - st.startClientY;
+    if (Math.abs(dxPx) > 2 || Math.abs(dyPx) > 2) st.moved = true;
+
+    if (st.mode === 'node' && st.id) {
+      const pt = clientToWorld(e.clientX, e.clientY);
+      const id = st.id;
+      setPositions((prev) => ({ ...prev, [id]: { x: pt.x, y: pt.y } }));
+    } else if (st.mode === 'pan') {
+      const svg = svgRef.current;
+      if (!svg) return;
+      const rect = svg.getBoundingClientRect();
+      const scale = Math.max(viewBox.w / rect.width, viewBox.h / rect.height);
+      setPan({
+        x: st.startPan.x - dxPx * scale,
+        y: st.startPan.y - dyPx * scale,
+      });
+    }
   };
 
   const handlePointerUp = () => {
-    draggingRef.current = null;
+    dragStateRef.current = null;
   };
 
-  const vbW = 720 / zoom;
-  const vbH = 500 / zoom;
-  const viewBox = `${CX - vbW / 2} ${CY - vbH / 2} ${vbW} ${vbH}`;
+  const handleWheel = (e: React.WheelEvent<SVGSVGElement>) => {
+    e.preventDefault();
+    const factor = e.deltaY > 0 ? 0.9 : 1.11;
+    setZoom((z) => Math.max(0.55, Math.min(2.2, z * factor)));
+  };
+
+  const resetView = () => {
+    setPan({ x: 0, y: 0 });
+    setZoom(1);
+    setPositions(computeForceLayout(origin, nodes, edges));
+  };
+
+  const allRenderNodes = useMemo(
+    () => [
+      { id: origin.id, paper: origin, isOrigin: true, nodeMeta: null as StarLinkNode | null },
+      ...nodes.map((n) => ({ id: n.id, paper: n.paper, isOrigin: false, nodeMeta: n })),
+    ],
+    [origin, nodes]
+  );
+
+  const legendGrad =
+    theme === 'dark'
+      ? 'linear-gradient(90deg, #334155 0%, #2a5359 25%, #247276 50%, #2a9d9f 75%, #5eead4 100%)'
+      : 'linear-gradient(90deg, #dce4e3 0%, #b4c9c9 25%, #7da2a3 50%, #46787a 75%, #174a4d 100%)';
+
+  const hasFocusDim = Boolean(hoveredId) || (selectedId !== origin.id);
 
   return (
-    <div className="star-plate">
-      {/* Plate Toolbar */}
-      <div className="star-toolbar">
-        <div className="star-filter-tabs" role="tablist" aria-label="关系维度筛选">
-          <button type="button" className={filterRel === 'all' ? 'is-active' : ''} onClick={() => setFilterRel('all')}>
-            全部 ({counts.all})
-          </button>
-          {(['foundation', 'peer', 'descendant', 'cross'] as const).map((rel) =>
-            counts[rel] > 0 ? (
-              <button
-                key={rel}
-                type="button"
-                className={filterRel === rel ? 'is-active' : ''}
-                onClick={() => setFilterRel(rel)}
+    <div className="sg-canvas-wrap">
+      {loading && (
+        <div className="sg-loading-pill">正在构建真实学术关系星图…</div>
+      )}
+
+      <svg
+        ref={svgRef}
+        className="sg-svg"
+        viewBox={`${viewBox.x} ${viewBox.y} ${viewBox.w} ${viewBox.h}`}
+        preserveAspectRatio="xMidYMid meet"
+        onPointerDown={(e) => {
+          dragStateRef.current = {
+            mode: 'pan',
+            startClientX: e.clientX,
+            startClientY: e.clientY,
+            startPan: pan,
+            moved: false,
+          };
+        }}
+        onPointerMove={handlePointerMove}
+        onPointerUp={handlePointerUp}
+        onPointerLeave={() => {
+          handlePointerUp();
+          onHover(null);
+        }}
+        onWheel={handleWheel}
+        aria-label="论文力导向关联星图"
+      >
+        {/* Similarity & citation edges */}
+        <g className="sg-edges">
+          {edges.map((e, i) => {
+            const pa = positions[e.source];
+            const pb = positions[e.target];
+            if (!pa || !pb) return null;
+            const isIncident = e.source === activeId || e.target === activeId;
+            const strokeColor = isIncident
+              ? 'var(--brand)'
+              : 'var(--stroke-strong)';
+            const baseOp = e.kind === 'origin' ? 0.5 : 0.34;
+            const op = hasFocusDim ? (isIncident ? 0.85 : 0.1) : baseOp + e.weight * 0.15;
+            const width = isIncident ? 1.8 + e.weight * 1.2 : 0.85 + e.weight * 1.1;
+            return (
+              <line
+                key={`${e.source}-${e.target}-${i}`}
+                x1={pa.x}
+                y1={pa.y}
+                x2={pb.x}
+                y2={pb.y}
+                stroke={strokeColor}
+                strokeWidth={width}
+                strokeOpacity={op}
+                style={{ transition: 'stroke-opacity 0.16s, stroke 0.16s' }}
+              />
+            );
+          })}
+        </g>
+
+        {/* Nodes & readable halo labels */}
+        <g className="sg-nodes">
+          {allRenderNodes.map(({ id, paper, isOrigin }) => {
+            const p = positions[id];
+            if (!p) return null;
+            const r = nodeRadius(paper.cites, isOrigin);
+            const t = (paper.year - yearBounds.min) / (yearBounds.max - yearBounds.min);
+            const fill = lerpColor(t, theme);
+            const isSelected = selectedId === id;
+            const isHovered = hoveredId === id;
+            const isNeighbor = connectedToActive.has(id);
+            const opacity = hasFocusDim ? (isSelected || isHovered || isNeighbor ? 1 : 0.24) : 1;
+
+            return (
+              <g
+                key={id}
+                className="sg-node"
+                style={{ opacity, transition: 'opacity 0.18s ease' }}
+                onPointerDown={(e) => {
+                  e.stopPropagation();
+                  (e.currentTarget as SVGGElement).setPointerCapture?.(e.pointerId);
+                  dragStateRef.current = {
+                    mode: 'node',
+                    id,
+                    startClientX: e.clientX,
+                    startClientY: e.clientY,
+                    startPan: pan,
+                    moved: false,
+                  };
+                  onSelect(id);
+                }}
+                onMouseEnter={() => onHover(id)}
+                onMouseLeave={() => onHover(null)}
+                onDoubleClick={(e) => {
+                  e.stopPropagation();
+                  if (!isOrigin) onPivot(id);
+                }}
               >
-                {REL_META[rel].label} ({counts[rel]})
-              </button>
-            ) : null
-          )}
-        </div>
-
-        <div className="star-controls">
-          <span className="star-hint">{loadingLive ? '正在探测真实关联星系…' : '可拖拽星体 · 双击跳转'}</span>
-          <button type="button" className="star-ctrl-btn" onClick={() => setZoom((z) => Math.min(1.5, z + 0.15))} aria-label="放大星图">+</button>
-          <button type="button" className="star-ctrl-btn" onClick={() => setZoom((z) => Math.max(0.75, z - 0.15))} aria-label="缩小星图">−</button>
-          <button
-            type="button"
-            className="star-ctrl-btn"
-            onClick={() => {
-              setZoom(1);
-              setPositions(computeInitialPositions(allNodes));
-            }}
-          >
-            重置
-          </button>
-        </div>
-      </div>
-
-      <div className="star-layout">
-        {/* Celestial Astrolabe Interactive SVG */}
-        <div className="star-stage">
-          <svg
-            ref={svgRef}
-            viewBox={viewBox}
-            className="star-svg"
-            onPointerMove={handlePointerMove}
-            onPointerUp={handlePointerUp}
-            onPointerLeave={handlePointerUp}
-            aria-label="论文关联星状图谱"
-          >
-            {/* Concentric orbital rings & degree hairlines */}
-            <circle cx={CX} cy={CY} r={MAX_R * 0.42} fill="none" stroke="var(--divider)" strokeDasharray="2 4" />
-            <circle cx={CX} cy={CY} r={MAX_R * 0.68} fill="none" stroke="var(--stroke)" strokeDasharray="3 5" />
-            <circle cx={CX} cy={CY} r={MAX_R * 0.94} fill="none" stroke="var(--divider)" />
-
-            <line x1={CX - MAX_R - 18} y1={CY} x2={CX + MAX_R + 18} y2={CY} stroke="var(--divider)" />
-            <line x1={CX} y1={CY - MAX_R - 14} x2={CX} y2={CY + MAX_R + 14} stroke="var(--divider)" />
-
-            <text x={CX + 6} y={CY - MAX_R - 6} fontSize="9" fontFamily="var(--font-mono)" fill="var(--faint)">0° · 源流</text>
-            <text x={CX + MAX_R + 8} y={CY + 3} fontSize="9" fontFamily="var(--font-mono)" fill="var(--faint)">90°</text>
-            <text x={CX + 6} y={CY + MAX_R + 16} fontSize="9" fontFamily="var(--font-mono)" fill="var(--faint)">180°</text>
-            <text x={CX - MAX_R - 30} y={CY + 3} fontSize="9" fontFamily="var(--font-mono)" fill="var(--faint)">270°</text>
-
-            {/* Secondary faint mesh between related satellites */}
-            {secondaryEdges.map(({ a, b }) => {
-              const pa = positions[a];
-              const pb = positions[b];
-              if (!pa || !pb) return null;
-              const hi = activeNode && (activeNode.id === a || activeNode.id === b);
-              return (
-                <line
-                  key={`sec-${a}-${b}`}
-                  x1={pa.x}
-                  y1={pa.y}
-                  x2={pb.x}
-                  y2={pb.y}
-                  stroke={hi ? 'var(--brand)' : 'var(--stroke)'}
-                  strokeWidth={hi ? 1.1 : 0.7}
-                  strokeOpacity={hi ? 0.45 : 0.35}
-                  strokeDasharray="2 3"
-                />
-              );
-            })}
-
-            {/* Primary rays from Center Star to each Satellite Star */}
-            {visibleNodes.map((n) => {
-              const p = positions[n.id];
-              if (!p) return null;
-              const isActive = activeNode?.id === n.id;
-              const meta = REL_META[n.relation];
-              return (
-                <line
-                  key={`ray-${n.id}`}
-                  x1={CX}
-                  y1={CY}
-                  x2={p.x}
-                  y2={p.y}
-                  stroke={isActive ? meta.colorVar : 'var(--stroke-strong)'}
-                  strokeWidth={isActive ? 2.2 : 1}
-                  strokeOpacity={activeNode ? (isActive ? 0.95 : 0.28) : 0.65}
-                />
-              );
-            })}
-
-            {/* Center Focal Paper Star */}
-            <g className="star-center-node">
-              <circle cx={CX} cy={CY} r="32" fill="var(--brand-soft)" />
-              <circle cx={CX} cy={CY} r="20" fill="var(--ink)" stroke="var(--brand)" strokeWidth="2" />
-              <text x={CX} y={CY + 4} textAnchor="middle" fontSize="9.5" fontFamily="var(--font-mono)" fontWeight="600" fill="var(--bg)">
-                {paper.year}
-              </text>
-              <text x={CX} y={CY + 42} textAnchor="middle" fontSize="11.5" fontFamily="var(--font-serif)" fontWeight="600" fill="var(--ink)">
-                {shortTitle(paper.title, 22)}
-              </text>
-            </g>
-
-            {/* Satellite Draggable Paper Stars */}
-            {visibleNodes.map((n) => {
-              const p = positions[n.id];
-              if (!p) return null;
-              const r = nodeRadius(n.paper.cites);
-              const meta = REL_META[n.relation];
-              const isActive = activeNode?.id === n.id;
-              return (
-                <g
-                  key={n.id}
-                  className="star-node"
-                  style={{ opacity: activeNode && !isActive ? 0.78 : 1 }}
-                  onPointerDown={(e) => {
-                    e.stopPropagation();
-                    (e.currentTarget as SVGGElement).setPointerCapture?.(e.pointerId);
-                    draggingRef.current = { id: n.id, moved: false };
-                    setSelectedId(n.id);
-                  }}
-                  onMouseEnter={() => setHoveredId(n.id)}
-                  onMouseLeave={() => setHoveredId(null)}
-                  onDoubleClick={() => onOpenPaper(n.id)}
-                >
-                  {isActive && <circle cx={p.x} cy={p.y} r={r + 7} fill="none" stroke={meta.colorVar} strokeWidth="1.2" strokeDasharray="2 2" />}
+                {/* Origin double plum halo */}
+                {isOrigin && (
                   <circle
                     cx={p.x}
                     cy={p.y}
-                    r={r}
-                    fill={isActive ? meta.colorVar : 'var(--surface)'}
-                    stroke={meta.colorVar}
-                    strokeWidth={isActive ? 2.2 : 1.5}
+                    r={r + 5.5}
+                    fill="none"
+                    stroke="var(--origin-ink)"
+                    strokeWidth="2.4"
                   />
-                  <circle cx={p.x} cy={p.y} r={2.5} fill={isActive ? 'var(--brand-contrast)' : meta.colorVar} />
-                  <text
-                    x={p.x}
-                    y={p.y + r + 15}
-                    textAnchor="middle"
-                    fontSize="11.5"
-                    fontFamily="var(--font-serif)"
-                    fontWeight={isActive ? '700' : '600'}
-                    fill={isActive ? 'var(--ink)' : 'var(--ink-secondary)'}
-                    style={{ pointerEvents: 'none' }}
-                  >
-                    {shortTitle(n.paper.title, 16)}
-                  </text>
-                  <text
-                    x={p.x}
-                    y={p.y + r + 26}
-                    textAnchor="middle"
-                    fontSize="8.5"
-                    fontFamily="var(--font-mono)"
-                    fill="var(--faint)"
-                    style={{ pointerEvents: 'none' }}
-                  >
-                    {n.paper.year} · {REL_META[n.relation].label}
-                  </text>
-                </g>
-              );
-            })}
-          </svg>
-        </div>
+                )}
+                {/* Selection ring */}
+                {(isSelected || isHovered) && !isOrigin && (
+                  <circle
+                    cx={p.x}
+                    cy={p.y}
+                    r={r + 4.5}
+                    fill="none"
+                    stroke="var(--brand)"
+                    strokeWidth="2"
+                  />
+                )}
+                <circle
+                  cx={p.x}
+                  cy={p.y}
+                  r={r}
+                  fill={fill}
+                  stroke="var(--bg)"
+                  strokeWidth="2"
+                />
+                {/* Crisp white-haloed node label */}
+                <text
+                  x={p.x}
+                  y={p.y + r + 13}
+                  textAnchor="middle"
+                  className={`sg-label-main ${isOrigin ? 'is-origin' : ''} ${isSelected || isHovered ? 'is-active' : ''}`}
+                >
+                  {isOrigin
+                    ? shortPaperLabel(paper.title, 20)
+                    : `${firstAuthorShort(paper.authors)}, ${paper.year}`}
+                </text>
+                <text
+                  x={p.x}
+                  y={p.y + r + 25}
+                  textAnchor="middle"
+                  className="sg-label-sub"
+                >
+                  {isOrigin
+                    ? `中心 · ${paper.year}`
+                    : shortPaperLabel(paper.title, 16)}
+                </text>
+              </g>
+            );
+          })}
+        </g>
+      </svg>
 
-        {/* Right / Bottom Connection-Point Inspector */}
-        <aside className="star-inspector" aria-label="关联点剖析">
-          <div className="star-insp-kicker">CONNECTION ANALYSIS · 关联点剖析</div>
-          {activeNode ? (
-            <>
-              <div className="star-insp-rel" style={{ color: REL_META[activeNode.relation].colorVar }}>
-                {REL_META[activeNode.relation].label} · {DOMAINS[activeNode.paper.category].label}
-              </div>
-              <h4 className="star-insp-title">{activeNode.paper.title}</h4>
-              <div className="star-insp-meta">
-                <span>{activeNode.paper.venue}</span>
-                <span>{activeNode.paper.year}</span>
-                <span>引用 {activeNode.paper.cites.toLocaleString()}</span>
-              </div>
-
-              <div className="star-insp-block">
-                <div className="star-insp-label">核心关联点</div>
-                <p>{activeNode.label}</p>
-              </div>
-
-              {activeNode.sharedConcepts.length > 0 && (
-                <div className="star-insp-block">
-                  <div className="star-insp-label">交集概念</div>
-                  <div className="star-insp-concepts">
-                    {activeNode.sharedConcepts.slice(0, 4).map((c) => (
-                      <span key={c} className="star-concept-tag">{c}</span>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              <p className="star-insp-brief">{activeNode.paper.brief}</p>
-
-              <div className="star-insp-actions">
-                <button type="button" className="btn-primary" onClick={() => onOpenPaper(activeNode.id)}>
-                  前往精读星图 →
-                </button>
-                <button type="button" className="btn-secondary" onClick={() => onToggleCompare(activeNode.id)}>
-                  {compareIds.includes(activeNode.id) ? '已选对比' : '加入对比'}
-                </button>
-              </div>
-            </>
-          ) : (
-            <p className="star-insp-brief">点击或悬停左侧星体，查看该文献与当前论文的学术关联。</p>
-          )}
-        </aside>
+      {/* Bottom-Left Floating Circular Map Controls (Connected Papers style) */}
+      <div className="sg-controls-bl">
+        <button
+          type="button"
+          className={`sg-circle-btn ${showHelp ? 'is-active' : ''}`}
+          onClick={() => setShowHelp((v) => !v)}
+          aria-label="星图操作说明"
+          title="操作说明"
+        >
+          <HelpCircle size={15} />
+        </button>
+        <button
+          type="button"
+          className="sg-circle-btn"
+          onClick={resetView}
+          aria-label="重置视图居中"
+          title="居中重置"
+        >
+          <LocateFixed size={15} />
+        </button>
+        <button
+          type="button"
+          className="sg-circle-btn"
+          onClick={() => setZoom((z) => Math.min(2.2, z * 1.2))}
+          aria-label="放大"
+          title="放大"
+        >
+          <Plus size={15} />
+        </button>
+        <button
+          type="button"
+          className="sg-circle-btn"
+          onClick={() => setZoom((z) => Math.max(0.55, z * 0.84))}
+          aria-label="缩小"
+          title="缩小"
+        >
+          <Minus size={15} />
+        </button>
       </div>
 
-      {/* Legend strip */}
-      <div className="star-legend">
-        {(['foundation', 'peer', 'descendant', 'cross'] as const).map((rel) => (
-          <span key={rel} className="star-legend-item">
-            <i className="star-legend-dot" style={{ background: REL_META[rel].colorVar }} />
-            {REL_META[rel].label}
-          </span>
-        ))}
-        <span className="star-legend-note">节点大小按累计引用对数比例映射</span>
+      {showHelp && (
+        <div className="sg-help-popover">
+          <div className="sg-help-title">星图交互提示</div>
+          <ul>
+            <li><strong>单击节点 / 左侧列表</strong>：高亮关联路径并在右侧查看关联原因</li>
+            <li><strong>拖拽节点</strong>：自由调整位置，连线实时跟随</li>
+            <li><strong>拖拽空白 / 滚轮</strong>：平移与缩放星图</li>
+            <li><strong>双击卫星节点</strong>：以该论文为中心重建全新星图</li>
+          </ul>
+        </div>
+      )}
+
+      {/* Bottom-Right Year Color-Ramp Legend (Exact Connected Papers Visual Encoding) */}
+      <div className="sg-legend-br" aria-label="节点颜色年份图例">
+        <div className="sg-legend-caption">
+          <span>年份渐变</span>
+          <span>面积 ∝ 引用量</span>
+        </div>
+        <div className="sg-legend-bar" style={{ background: legendGrad }} />
+        <div className="sg-legend-years">
+          <span>{yearBounds.min}</span>
+          <span>{yearBounds.max}</span>
+        </div>
       </div>
     </div>
   );

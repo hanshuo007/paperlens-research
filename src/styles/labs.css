@@ -1,6 +1,7 @@
-/* Copperplate Scientific Plates (Interactive Principle Labs) */
+/* Distill-style Interactive Principle Labs */
 .lab-shell {
-  border: 1px solid var(--stroke-strong);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--stroke);
   background: var(--surface);
   overflow: hidden;
 }
@@ -82,24 +83,24 @@
 }
 
 .lab-pill {
-  padding: var(--space-05) var(--space-2);
+  padding: 3px var(--space-2);
   border-radius: var(--radius-xs);
   border: 1px solid var(--stroke);
-  background: transparent;
-  font-family: var(--font-mono);
-  font-size: 0.7rem;
-  color: var(--muted);
+  background: var(--surface);
+  font-size: 0.72rem;
+  font-weight: 500;
+  color: var(--ink-secondary);
 }
 
 .lab-pill:hover {
-  border-color: var(--ink);
-  color: var(--ink);
+  border-color: var(--brand);
+  color: var(--brand);
 }
 
 .lab-pill.is-active {
-  background: var(--ink);
-  border-color: var(--ink);
-  color: var(--bg);
+  background: var(--brand);
+  border-color: var(--brand);
+  color: var(--brand-contrast);
   font-weight: 600;
 }
 

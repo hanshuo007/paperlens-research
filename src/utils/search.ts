@@ -743,6 +743,13 @@ export interface StarLinkNode {
   strength: number; // 0.35 - 1.0
 }
 
+export interface StarGraphEdge {
+  source: string;
+  target: string;
+  weight: number; // 0.25 - 1.0
+  kind: 'origin' | 'cluster';
+}
+
 function getTopKeywords(title: string): string[] {
   const stop = new Set(['with', 'from', 'that', 'this', 'using', 'into', 'for', 'and', 'the', 'are', 'via', 'based', 'towards', 'learning', 'neural', 'model', 'models', 'study', 'analysis', 'method', 'approach', 'paper', 'high', 'deep', 'large']);
   return title
@@ -750,12 +757,12 @@ function getTopKeywords(title: string): string[] {
     .replace(/[^a-z0-9\s-]/g, ' ')
     .split(/\s+/)
     .filter((w) => w.length >= 4 && !stop.has(w))
-    .slice(0, 4);
+    .slice(0, 5);
 }
 
 /**
- * Builds rich, non-empty star graph links for ANY paper (curated or live remote).
- * Curated papers merge explicit links + reverse links + shared-domain/tag satellites.
+ * Builds rich, Connected-Papers-density star graph nodes (12–14 satellites)
+ * for ANY paper (curated or live remote).
  */
 export function buildCuratedStarNodes(paper: Paper): StarLinkNode[] {
   const map = new Map<string, StarLinkNode>();
@@ -771,8 +778,8 @@ export function buildCuratedStarNodes(paper: Paper): StarLinkNode[] {
       paper: target,
       relation: link.relation,
       label: link.label,
-      sharedConcepts: shared.length ? shared : target.tags.slice(0, 2),
-      strength: 0.92,
+      sharedConcepts: shared.length ? shared : target.tags.slice(0, 3),
+      strength: 0.94,
     });
   }
 
@@ -793,26 +800,37 @@ export function buildCuratedStarNodes(paper: Paper): StarLinkNode[] {
             : flippedRel === 'foundation'
               ? `为本文奠基：${rev.label}`
               : rev.label,
-        sharedConcepts: other.tags.slice(0, 2),
-        strength: 0.8,
+        sharedConcepts: other.tags.slice(0, 3),
+        strength: 0.84,
       });
     }
   }
 
-  // 3. Shared-tag or same-domain neighbors to ensure a lush, balanced radial constellation (target 6-8 stars)
-  if (map.size < 6) {
+  // 3. Shared-tag, keyword, and same-domain neighbors to form a lush 12–14 node cluster
+  if (map.size < 13) {
+    const paperWords = new Set(getTopKeywords(paper.title));
     const scored = CATALOG_PAPERS.filter((c) => c.id !== paper.id && !map.has(c.id))
       .map((c) => {
-        const sharedTags = paper.tags.filter((t) => c.tags.some((tt) => tt.toLowerCase().includes(t.toLowerCase()) || t.toLowerCase().includes(tt.toLowerCase())));
+        const sharedTags = paper.tags.filter((t) =>
+          c.tags.some((tt) => tt.toLowerCase().includes(t.toLowerCase()) || t.toLowerCase().includes(tt.toLowerCase()))
+        );
+        const sharedWords = getTopKeywords(c.title).filter((w) => paperWords.has(w));
         const sameDomain = c.category === paper.category ? 1 : 0;
         const yearGap = Math.abs(c.year - paper.year);
-        return { c, sharedTags, sameDomain, yearGap, score: sharedTags.length * 4 + sameDomain * 3 - yearGap * 0.1 };
+        return {
+          c,
+          sharedTags,
+          sharedWords,
+          sameDomain,
+          yearGap,
+          score: sharedTags.length * 4 + sharedWords.length * 3 + sameDomain * 3.5 + Math.log10(c.cites + 10) * 0.4 - yearGap * 0.08,
+        };
       })
       .sort((a, b) => b.score - a.score);
 
     for (const item of scored) {
-      if (map.size >= 7) break;
-      const isCross = item.sameDomain === 0;
+      if (map.size >= 13) break;
+      const isCross = item.sameDomain === 0 && item.sharedTags.length === 0 && item.sharedWords.length === 0;
       const rel: StarLinkNode['relation'] = isCross
         ? 'cross'
         : item.c.year < paper.year - 1
@@ -820,32 +838,92 @@ export function buildCuratedStarNodes(paper: Paper): StarLinkNode[] {
           : item.c.year > paper.year + 1
             ? 'descendant'
             : 'peer';
+      const concepts = Array.from(new Set([...item.sharedTags, ...item.sharedWords, ...item.c.tags.slice(0, 2)])).slice(0, 3);
       const reason = isCross
-        ? `跨学科共振 · 共享「${item.sharedTags[0] || item.c.tags[0]}」方法或科学视角`
+        ? `跨学科方法共振 · 可与「${item.c.tags[0]}」形成跨领域对照`
         : item.sharedTags.length
-          ? `围绕「${item.sharedTags.slice(0, 2).join('、')}」展开的${rel === 'foundation' ? '前置基础' : rel === 'descendant' ? '后续推进' : '同期对照'}`
-          : `同属「${item.c.venue.split(' ')[0]} / 同领域」关键文献（发表相差 ${item.yearGap} 年）`;
+          ? `围绕「${item.sharedTags.slice(0, 2).join('、')}」展开的${rel === 'foundation' ? '前置基础研究' : rel === 'descendant' ? '后续演进推进' : '同期对照研究'}`
+          : item.sharedWords.length
+            ? `标题核心概念重合（${item.sharedWords.slice(0, 2).join(' / ')}）· 相差 ${item.yearGap} 年`
+            : `同领域关键坐标文献（${item.c.venue.split(' ')[0]} · ${item.c.year}）`;
       map.set(item.c.id, {
         id: item.c.id,
         paper: item.c,
         relation: rel,
         label: reason,
-        sharedConcepts: item.sharedTags.length ? item.sharedTags : item.c.tags.slice(0, 2),
-        strength: isCross ? 0.48 : 0.62,
+        sharedConcepts: concepts,
+        strength: isCross ? 0.42 : Math.min(0.82, 0.52 + (item.sharedTags.length + item.sharedWords.length) * 0.09),
       });
     }
   }
 
-  return Array.from(map.values()).slice(0, 8);
+  return Array.from(map.values()).slice(0, 14);
+}
+
+/**
+ * Generates authentic origin + inter-satellite edges for the force-directed layout.
+ */
+export function buildStarGraphEdges(origin: Paper, nodes: StarLinkNode[]): StarGraphEdge[] {
+  const edges: StarGraphEdge[] = [];
+  const edgeKeys = new Set<string>();
+  const addEdge = (a: string, b: string, weight: number, kind: 'origin' | 'cluster') => {
+    const key = a < b ? `${a}::${b}` : `${b}::${a}`;
+    if (a === b || edgeKeys.has(key)) return;
+    edgeKeys.add(key);
+    edges.push({ source: a, target: b, weight, kind });
+  };
+
+  // Origin edges
+  for (const n of nodes) {
+    addEdge(origin.id, n.id, Math.max(0.42, n.strength), 'origin');
+  }
+
+  // Satellite-to-satellite semantic & citation cluster edges
+  const candidates: Array<{ a: string; b: string; weight: number }> = [];
+  for (let i = 0; i < nodes.length; i++) {
+    for (let j = i + 1; j < nodes.length; j++) {
+      const na = nodes[i];
+      const nb = nodes[j];
+      const explicitLink =
+        na.paper.constellation.some((c) => c.id === nb.id) ||
+        nb.paper.constellation.some((c) => c.id === na.id);
+      const sharedTags = na.paper.tags.filter((t) =>
+        nb.paper.tags.some((tt) => tt.toLowerCase() === t.toLowerCase())
+      ).length;
+      const sharedConcepts = na.sharedConcepts.filter((c) =>
+        nb.sharedConcepts.some((cc) => cc.toLowerCase() === c.toLowerCase())
+      ).length;
+      const sameCat = na.paper.category === nb.paper.category;
+      const sameRel = na.relation === nb.relation && na.relation !== 'cross';
+      const closeYears = Math.abs(na.paper.year - nb.paper.year) <= 4;
+
+      let score = 0;
+      if (explicitLink) score += 0.9;
+      score += sharedTags * 0.25 + sharedConcepts * 0.2;
+      if (sameCat) score += 0.24;
+      if (sameRel && closeYears) score += 0.16;
+
+      if (score >= 0.38) {
+        candidates.push({ a: na.id, b: nb.id, weight: Math.min(0.95, score) });
+      }
+    }
+  }
+
+  candidates
+    .sort((x, y) => y.weight - x.weight)
+    .slice(0, 26)
+    .forEach((c) => addEdge(c.a, c.b, c.weight, 'cluster'));
+
+  return edges;
 }
 
 /**
  * Fetches live satellite papers from Crossref / Europe PMC for non-curated papers
- * and merges them with same-discipline curated anchors so every paper has a living star graph.
+ * and merges them with same-discipline curated anchors for a rich 12–13 node graph.
  */
 export async function fetchLiveRelatedPapers(paper: Paper): Promise<StarLinkNode[]> {
   const baseNodes = buildCuratedStarNodes(paper);
-  if (paper.source === 'curated' && baseNodes.length >= 6) {
+  if (paper.source === 'curated' && baseNodes.length >= 10) {
     return baseNodes;
   }
 
@@ -856,8 +934,8 @@ export async function fetchLiveRelatedPapers(paper: Paper): Promise<StarLinkNode
   try {
     const res =
       paper.category === 'biomed'
-        ? await searchEuropePMC({ query, perPage: 6, sortBy: 'cites' })
-        : await searchCrossref({ query, perPage: 6, sortBy: 'recommended' });
+        ? await searchEuropePMC({ query, perPage: 10, sortBy: 'cites' })
+        : await searchCrossref({ query, perPage: 10, sortBy: 'recommended' });
 
     for (const candidate of res.papers) {
       if (candidate.id === paper.id) continue;
@@ -871,30 +949,33 @@ export async function fetchLiveRelatedPapers(paper: Paper): Promise<StarLinkNode
             ? 'descendant'
             : 'peer';
       const label = overlap.length
-        ? `核心词重合（${overlap.slice(0, 2).join(' / ')}）· ${rel === 'foundation' ? '前期相关研究' : rel === 'descendant' ? '后续延伸工作' : '同期对照研究'}`
-        : `同主题检索邻近 · 来自 ${candidate.venue}（${candidate.year}）`;
+        ? `核心概念重合（${overlap.slice(0, 2).join(' / ')}）· ${rel === 'foundation' ? '前期相关研究' : rel === 'descendant' ? '后续延伸工作' : '同期对照研究'}`
+        : `同主题检索邻近 · 发表于 ${candidate.venue}（${candidate.year}）`;
 
       liveSatellites.push({
         id: candidate.id,
         paper: candidate,
         relation: rel,
         label,
-        sharedConcepts: overlap.length ? overlap : candidate.tags.slice(0, 2),
-        strength: Math.min(0.95, 0.55 + overlap.length * 0.16),
+        sharedConcepts: overlap.length ? overlap : candidate.tags.slice(0, 3),
+        strength: Math.min(0.95, 0.56 + overlap.length * 0.14),
       });
-      if (liveSatellites.length >= 5) break;
+      if (liveSatellites.length >= 9) break;
     }
   } catch {
     // gracefully fall back to curated anchors below
   }
 
-  // Merge live satellites + 2-3 closest curated anchor stars for cross-era context
+  // Merge live satellites + top 4 curated anchors for cross-era context
   const merged = new Map<string, StarLinkNode>();
   for (const s of liveSatellites) merged.set(s.id, s);
-  for (const anchor of baseNodes.slice(0, 3)) {
-    if (!merged.has(anchor.id)) {
-      merged.set(anchor.id, { ...anchor, relation: anchor.paper.category === paper.category ? anchor.relation : 'cross' });
+  for (const anchor of baseNodes.slice(0, 5)) {
+    if (!merged.has(anchor.id) && merged.size < 13) {
+      merged.set(anchor.id, {
+        ...anchor,
+        relation: anchor.paper.category === paper.category ? anchor.relation : 'cross',
+      });
     }
   }
-  return Array.from(merged.values()).slice(0, 8);
+  return Array.from(merged.values()).slice(0, 14);
 }

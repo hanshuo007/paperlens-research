@@ -45,16 +45,13 @@ export function TopicsPage({ topicId, theme, readIds, savedIds, onNavigate, onTo
         </div>
 
         <div className="papers-list">
-          {papers.map((paper, idx) =>
+          {papers.map((paper) =>
             paper ? (
               <article key={paper.id} className="paper-card" onClick={() => onNavigate({ page: 'paper', id: paper.id })}>
                 <div className="paper-card-top">
                   <div className="paper-card-meta-left">
-                    <span>NO. 0{idx + 1}</span>
-                    <span>/</span>
                     <DomainBadge domain={paper.category} theme={theme} />
-                    <span>/</span>
-                    <span>{paper.venue}</span>
+                    <span>{paper.venue} · {paper.year}</span>
                     {readIds.includes(paper.id) && <span className="oa-tag">已读</span>}
                   </div>
                 </div>
@@ -91,7 +88,7 @@ export function TopicsPage({ topicId, theme, readIds, savedIds, onNavigate, onTo
       </div>
 
       <div className="topics-grid">
-        {TOPICS.map((topic, idx) => {
+        {TOPICS.map((topic) => {
           const totalMin = topic.paperIds.reduce((sum, id) => sum + (getPaperById(id)?.readingMinutes ?? 0), 0);
           return (
             <button
@@ -101,12 +98,11 @@ export function TopicsPage({ topicId, theme, readIds, savedIds, onNavigate, onTo
               onClick={() => onNavigate({ page: 'topic', id: topic.id })}
             >
               <div className="topic-card-accent" />
-              <div className="showcase-venue-pill">SERIES 0{idx + 1}</div>
               <h3>{topic.title}</h3>
               <p>{topic.subtitle}</p>
               <div className="topic-card-foot">
                 <span>{topic.paperIds.length} 篇 · 约 {totalMin} 分钟</span>
-                <span>展卷 →</span>
+                <span>进入专题 →</span>
               </div>
             </button>
           );
