@@ -267,7 +267,7 @@ svg {
   font-weight: 600;
 }
 
-/* ---------------- Tactile Studio Buttons ---------------- */
+/* ---------------- Sculptural Brass Studio Buttons ---------------- */
 .btn-primary {
   display: inline-flex;
   align-items: center;
@@ -276,20 +276,18 @@ svg {
   min-height: var(--control-md);
   padding: 0 var(--space-4);
   border-radius: var(--radius-sm);
-  border: 1px solid var(--ink);
-  background: var(--ink);
-  color: var(--bg);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: linear-gradient(180deg, var(--brand-bright) 0%, var(--brand) 100%);
+  color: var(--brand-contrast);
   font-size: var(--text-sm);
-  font-weight: 500;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 1px 2px rgba(15, 23, 42, 0.12);
-  transition: background-color 0.16s var(--ease-out), border-color 0.16s var(--ease-out), transform 0.12s var(--ease-out);
+  font-weight: 600;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 2px 8px -2px var(--brand-glow);
+  transition: filter 0.16s var(--ease-out), transform 0.12s var(--ease-out);
   white-space: nowrap;
 }
 
 .btn-primary:hover {
-  background: var(--brand);
-  border-color: var(--brand);
-  color: var(--brand-contrast);
+  filter: brightness(1.06);
 }
 
 .btn-primary:active {
@@ -356,16 +354,17 @@ svg {
   align-items: center;
   padding: 2px var(--space-2);
   border-radius: var(--radius-pill);
-  background: rgba(16, 55, 77, 0.08);
-  color: var(--graph-y4);
+  border: 1px solid var(--origin-border);
+  background: var(--brand-soft);
+  color: var(--brand);
   font-size: 0.7rem;
   font-weight: 600;
   white-space: nowrap;
 }
 
 :root[data-theme='dark'] .oa-tag {
-  background: rgba(126, 232, 250, 0.14);
-  color: var(--graph-y4);
+  background: rgba(212, 176, 106, 0.12);
+  color: var(--brand-bright);
 }
 
 .kbd {

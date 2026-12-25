@@ -2,6 +2,20 @@ import type { TopicCollection } from '../types/paper';
 
 export const TOPICS: TopicCollection[] = [
   {
+    id: 'philosophy-and-mind',
+    title: '哲学思辨与心智边界',
+    subtitle: '跨越中文房间、科学范式转移、无知之幕与积极生活：在 AI 时代重审理解、公平与公共自由。',
+    accent: '#9a6f2e',
+    paperIds: ['W2125847683', 'W2008942963', 'W2319263844', 'W2132917208'],
+  },
+  {
+    id: 'literature-and-psychology',
+    title: '文学理论、美学与心理学经典',
+    subtitle: '串联作者之死、远读、复调与灵晕消逝，以及神奇数字 7±2、认知偏差、自我效能与心流体验。',
+    accent: '#7c3f49',
+    paperIds: ['W2112349015', 'W2045198220', 'W2149081122', 'W2168421004', 'W2155245210', 'W2096411220', 'W2146205411', 'W2120856301'],
+  },
+  {
     id: 'nobel-milestones',
     title: '诺贝尔奖级跨学科里程碑',
     subtitle: '跨越生命科学、物理、材料与经济学的传世经典：CRISPR、mRNA、引力波、石墨烯、前景理论与因果推断。',

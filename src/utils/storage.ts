@@ -4,7 +4,7 @@ const KEYS = {
   saved: 'paperlens.saved',
   read: 'paperlens.read',
   compare: 'paperlens.compare',
-  theme: 'paperlens.theme',
+  theme: 'paperlens.theme.v2',
   roadmap: 'paperlens.roadmap',
   notes: 'paperlens.notes',
 };
@@ -40,11 +40,10 @@ export const storage = {
     try {
       const val = localStorage.getItem(KEYS.theme);
       if (val === 'dark' || val === 'light') return val;
-      if (window.matchMedia?.('(prefers-color-scheme: dark)').matches) return 'dark';
     } catch {
       // ignore
     }
-    return 'light';
+    return 'dark';
   },
   setTheme: (theme: 'light' | 'dark') => {
     try {

@@ -2,8 +2,9 @@ import type { Paper, RawPaper } from '../types/paper';
 import { PAPERS_PART_1 } from './papersPart1';
 import { PAPERS_PART_2 } from './papersPart2';
 import { PAPERS_PART_3 } from './papersPart3';
+import { PAPERS_PART_4 } from './papersPart4';
 
-const ALL_RAW_PAPERS: RawPaper[] = [...PAPERS_PART_1, ...PAPERS_PART_2, ...PAPERS_PART_3];
+const ALL_RAW_PAPERS: RawPaper[] = [...PAPERS_PART_1, ...PAPERS_PART_2, ...PAPERS_PART_3, ...PAPERS_PART_4];
 
 const PEAK_TOTAL_CITES = Math.max(...ALL_RAW_PAPERS.map((p) => p.cites), 1);
 const PEAK_2026_CITES = Math.max(...ALL_RAW_PAPERS.map((p) => p.history['2026'] ?? 0), 1);
@@ -26,7 +27,7 @@ export function hydratePaper(raw: RawPaper): Paper {
     source: raw.source ?? 'curated',
     isOpenAccess: raw.isOpenAccess ?? !isExternalId,
     pdfUrl: raw.pdfUrl ?? (isExternalId ? undefined : `https://arxiv.org/pdf/${raw.id}`),
-    absUrl: raw.absUrl ?? (isExternalId ? `https://openalex.org/${raw.id}` : `https://arxiv.org/abs/${raw.id}`),
+    absUrl: raw.absUrl ?? (raw.doi ? `https://doi.org/${raw.doi}` : isExternalId ? `https://openalex.org/${raw.id}` : `https://arxiv.org/abs/${raw.id}`),
   };
 }
 

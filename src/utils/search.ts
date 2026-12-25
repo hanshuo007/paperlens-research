@@ -40,7 +40,30 @@ const SYNONYMS: Record<string, string[]> = {
   经济学: ['economics', 'economic'],
   前景理论: ['prospect theory', 'kahneman'],
   因果推断: ['causal inference', 'instrumental variables'],
-  心理学: ['psychology', 'cognitive'],
+  心理学: ['psychology', 'cognitive', 'heuristics', 'flow', 'bandura', 'memory', 'kahneman'],
+  认知偏差: ['heuristics', 'biases', 'kahneman', 'tversky', 'psychology'],
+  启发式: ['heuristics', 'biases', 'kahneman'],
+  工作记忆: ['working memory', 'magical number', 'miller', 'chunking'],
+  神奇数字: ['magical number', 'miller'],
+  自我效能: ['self-efficacy', 'bandura'],
+  心流: ['flow', 'csikszentmihalyi', 'optimal experience'],
+  哲学: ['philosophy', 'ethics', 'epistemology', 'chinese room', 'searle', 'kuhn', 'rawls', 'arendt'],
+  中文房间: ['chinese room', 'searle', 'minds brains'],
+  范式转移: ['paradigm', 'kuhn', 'scientific revolutions'],
+  科学范式: ['paradigm', 'kuhn', 'scientific revolutions'],
+  正义论: ['justice', 'rawls', 'veil of ignorance'],
+  伦理学: ['ethics', 'justice', 'philosophy', 'rawls'],
+  阿伦特: ['arendt', 'human condition'],
+  文学: ['literature', 'literary', 'barthes', 'moretti', 'bakhtin', 'narrative'],
+  比较文学: ['world literature', 'comparative literature', 'moretti'],
+  作者之死: ['death of the author', 'barthes'],
+  远读: ['distant reading', 'moretti', 'world literature'],
+  复调: ['dialogic', 'bakhtin', 'heteroglossia'],
+  杂语: ['heteroglossia', 'bakhtin'],
+  艺术: ['art', 'benjamin', 'aura', 'aesthetics'],
+  美学: ['aesthetics', 'benjamin', 'aura', 'mechanical reproduction'],
+  灵晕: ['aura', 'benjamin', 'mechanical reproduction'],
+  历史: ['history', 'humanities', 'benjamin', 'kuhn'],
   气候变化: ['climate change', 'global warming'],
   行星边界: ['planetary boundaries'],
   新能源: ['renewable energy', 'solar', 'battery'],
@@ -65,7 +88,10 @@ const ZH_TO_EN_MAP: Array<[RegExp, string]> = [
   [/信息论|香农熵/i, 'Shannon information theory entropy'],
   [/气候变化|全球变暖/i, 'climate change planetary boundaries'],
   [/行星边界/i, 'planetary boundaries'],
-  [/心理学|认知偏差/i, 'cognitive psychology decision making'],
+  [/心理学|认知偏差|启发式|工作记忆|自我效能|心流/i, 'psychology cognitive heuristics memory'],
+  [/哲学|伦理学|认识论|现象学|存在主义|中文房间|正义论|范式转移/i, 'philosophy ethics epistemology mind'],
+  [/文学|比较文学|叙事学|诗学|作者之死|远读/i, 'literature literary theory narrative'],
+  [/历史学|艺术史|美学|媒介理论|灵晕|机械复制/i, 'art history aesthetics media theory humanities'],
   [/扩散模型/i, 'diffusion probabilistic models'],
   [/大语言模型/i, 'large language models'],
   [/检索增强/i, 'retrieval augmented generation'],
@@ -84,17 +110,21 @@ const DISCIPLINE_KEYWORDS: Record<string, string> = {
   chemistry: 'chemistry materials graphene catalyst battery',
   economics: 'economics finance causal inference psychology',
   earth: 'climate earth environment ecology engineering',
+  philosophy: 'philosophy ethics epistemology metaphysics phenomenology',
+  literature: 'literature literary theory comparative poetry narrative',
+  psychology: 'psychology cognitive behavior memory emotion neuroscience',
+  humanities: 'history art aesthetics culture media philosophy',
 };
 
 export const POPULAR_QUERIES = [
+  { label: '哲学', query: 'philosophy' },
+  { label: '心理学', query: 'psychology' },
+  { label: '文学', query: 'literature' },
+  { label: '历史与艺术', query: 'art history aesthetics' },
   { label: 'AlphaFold 蛋白质', query: 'AlphaFold' },
   { label: 'Transformer', query: 'Transformer' },
   { label: 'CRISPR 基因编辑', query: 'CRISPR' },
   { label: '量子计算', query: 'quantum computing' },
-  { label: 'DeepSeek-R1', query: 'DeepSeek-R1' },
-  { label: '因果推断', query: 'causal inference' },
-  { label: '气候变化', query: 'climate change' },
-  { label: '石墨烯', query: 'graphene' },
 ];
 
 export function normalizeQuery(raw: string): string {
@@ -215,6 +245,18 @@ export function filterAndSortPapers(papers: Paper[], filters: SearchFilters): Pa
 
 function inferDomainAndLab(text: string): { domain: DomainId; labType: LabType } {
   const lower = text.toLowerCase();
+  if (/literature|literary|novel|poetry|poem|narrative|barthes|bakhtin|moretti|shakespeare|comparative literature|fiction/.test(lower)) {
+    return { domain: 'literature', labType: 'anatomy' };
+  }
+  if (/philosophy|philosophical|epistemology|ethics|metaphysics|ontology|phenomenology|rawls|kuhn|searle|arendt|kant|hegel|plato|aristotle/.test(lower)) {
+    return { domain: 'philosophy', labType: 'anatomy' };
+  }
+  if (/psychology|psychological|cognitive|behavior|heuristic|bias|memory|emotion|personality|clinical psychology|kahneman|bandura|freud/.test(lower)) {
+    return { domain: 'psychology', labType: 'anatomy' };
+  }
+  if (/history|historical|art history|aesthetics|media theory|benjamin|archaeology|museum|architecture|humanities|cultural studies/.test(lower)) {
+    return { domain: 'humanities', labType: 'anatomy' };
+  }
   if (/protein|alphafold|crispr|cancer|medicine|clinical|biology|gene|rna|cell|neuron|disease|drug|health|vaccine|autophagy|patient/.test(lower)) {
     return { domain: 'biomed', labType: 'anatomy' };
   }

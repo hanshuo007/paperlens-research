@@ -22,20 +22,43 @@ interface Pos {
 }
 
 const LIGHT_STOPS = [
-  [219, 230, 234], // #dbe6ea
-  [167, 197, 207], // #a7c5cf
-  [98, 146, 164],  // #6292a4
-  [42, 95, 120],   // #2a5f78
-  [16, 55, 77],    // #10374d
+  [200, 210, 216], // #c8d2d8
+  [147, 170, 184], // #93aab8
+  [88, 123, 145],  // #587b91
+  [154, 116, 56],  // #9a7438
+  [110, 77, 24],   // #6e4d18
 ];
 
 const DARK_STOPS = [
-  [41, 53, 72],    // #293548
-  [49, 92, 112],   // #315c70
-  [45, 131, 158],  // #2d839e
-  [59, 178, 201],  // #3bb2c9
-  [126, 232, 250], // #7ee8fa
+  [76, 91, 112],   // #4c5b70
+  [107, 135, 158], // #6b879e
+  [143, 180, 201], // #8fb4c9 starlight ice-blue
+  [199, 169, 111], // #c7a96f muted gold
+  [235, 208, 148], // #ebd094 champagne brass
 ];
+
+function lerpRgbTuple(t: number, theme: 'light' | 'dark'): [number, number, number] {
+  const stops = theme === 'dark' ? DARK_STOPS : LIGHT_STOPS;
+  const clamped = Math.max(0, Math.min(1, t));
+  const scaled = clamped * (stops.length - 1);
+  const idx = Math.min(stops.length - 2, Math.floor(scaled));
+  const local = scaled - idx;
+  const a = stops[idx];
+  const b = stops[idx + 1];
+  return [
+    Math.round(a[0] + (b[0] - a[0]) * local),
+    Math.round(a[1] + (b[1] - a[1]) * local),
+    Math.round(a[2] + (b[2] - a[2]) * local),
+  ];
+}
+
+function rgbCss(c: [number, number, number]): string {
+  return `rgb(${c[0]}, ${c[1]}, ${c[2]})`;
+}
+
+function highlightRgb(c: [number, number, number]): string {
+  return `rgb(${Math.round(c[0] + (255 - c[0]) * 0.4)}, ${Math.round(c[1] + (255 - c[1]) * 0.4)}, ${Math.round(c[2] + (255 - c[2]) * 0.4)})`;
+}
 
 function curvedEdgePath(x1: number, y1: number, x2: number, y2: number, flip: number): string {
   const mx = (x1 + x2) / 2;
@@ -47,20 +70,6 @@ function curvedEdgePath(x1: number, y1: number, x2: number, y2: number, flip: nu
   const cx = mx - (dy / len) * offset;
   const cy = my + (dx / len) * offset;
   return `M ${x1.toFixed(1)} ${y1.toFixed(1)} Q ${cx.toFixed(1)} ${cy.toFixed(1)} ${x2.toFixed(1)} ${y2.toFixed(1)}`;
-}
-
-function lerpColor(t: number, theme: 'light' | 'dark'): string {
-  const stops = theme === 'dark' ? DARK_STOPS : LIGHT_STOPS;
-  const clamped = Math.max(0, Math.min(1, t));
-  const scaled = clamped * (stops.length - 1);
-  const idx = Math.min(stops.length - 2, Math.floor(scaled));
-  const local = scaled - idx;
-  const a = stops[idx];
-  const b = stops[idx + 1];
-  const r = Math.round(a[0] + (b[0] - a[0]) * local);
-  const g = Math.round(a[1] + (b[1] - a[1]) * local);
-  const bl = Math.round(a[2] + (b[2] - a[2]) * local);
-  return `rgb(${r}, ${g}, ${bl})`;
 }
 
 function hashStr(str: string): number {
@@ -392,8 +401,8 @@ export function StarConstellation({
 
   const legendGrad =
     theme === 'dark'
-      ? 'linear-gradient(90deg, #293548 0%, #315c70 25%, #2d839e 50%, #3bb2c9 75%, #7ee8fa 100%)'
-      : 'linear-gradient(90deg, #dbe6ea 0%, #a7c5cf 25%, #6292a4 50%, #2a5f78 75%, #10374d 100%)';
+      ? 'linear-gradient(90deg, #4c5b70 0%, #6b879e 25%, #8fb4c9 50%, #c7a96f 75%, #ebd094 100%)'
+      : 'linear-gradient(90deg, #c8d2d8 0%, #93aab8 25%, #587b91 50%, #9a7438 75%, #6e4d18 100%)';
 
   const hasFocusDim = Boolean(hoveredId) || (selectedId !== origin.id);
 
@@ -426,6 +435,23 @@ export function StarConstellation({
         onWheel={handleWheel}
         aria-label="论文力导向关联星图"
       >
+        <defs>
+          <radialGradient id="sg-origin-aura" cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stopColor="var(--brand)" stopOpacity={theme === 'dark' ? '0.24' : '0.14'} />
+            <stop offset="100%" stopColor="var(--brand)" stopOpacity="0" />
+          </radialGradient>
+          {allRenderNodes.map(({ id, paper }, idx) => {
+            const t = (paper.year - yearBounds.min) / (yearBounds.max - yearBounds.min);
+            const c = lerpRgbTuple(t, theme);
+            return (
+              <radialGradient key={`rg-${id}`} id={`sg-node-grad-${idx}`} cx="35%" cy="30%" r="72%">
+                <stop offset="0%" stopColor={highlightRgb(c)} />
+                <stop offset="100%" stopColor={rgbCss(c)} />
+              </radialGradient>
+            );
+          })}
+        </defs>
+
         {/* Curved organic similarity & citation edges */}
         <g className="sg-edges">
           {edges.map((e, i) => {
@@ -456,16 +482,14 @@ export function StarConstellation({
 
         {/* Nodes & readable halo labels */}
         <g className="sg-nodes">
-          {allRenderNodes.map(({ id, paper, isOrigin }) => {
+          {allRenderNodes.map(({ id, paper, isOrigin }, idx) => {
             const p = positions[id];
             if (!p) return null;
             const r = nodeRadius(paper.cites, isOrigin);
-            const t = (paper.year - yearBounds.min) / (yearBounds.max - yearBounds.min);
-            const fill = lerpColor(t, theme);
             const isSelected = selectedId === id;
             const isHovered = hoveredId === id;
             const isNeighbor = connectedToActive.has(id);
-            const opacity = hasFocusDim ? (isSelected || isHovered || isNeighbor ? 1 : 0.24) : 1;
+            const opacity = hasFocusDim ? (isSelected || isHovered || isNeighbor ? 1 : 0.22) : 1;
 
             return (
               <g
@@ -492,44 +516,32 @@ export function StarConstellation({
                   if (!isOrigin) onPivot(id);
                 }}
               >
-                {/* Origin double plum halo */}
+                {/* Luminous celestial aura on Origin */}
                 {isOrigin && (
-                  <circle
-                    cx={p.x}
-                    cy={p.y}
-                    r={r + 5.5}
-                    fill="none"
-                    stroke="var(--origin-ink)"
-                    strokeWidth="2.4"
-                  />
+                  <>
+                    <circle cx={p.x} cy={p.y} r={r + 24} fill="url(#sg-origin-aura)" />
+                    <circle cx={p.x} cy={p.y} r={r + 9} fill="none" stroke="var(--origin-ink)" strokeOpacity="0.34" strokeWidth="1" strokeDasharray="2 3" />
+                    <circle cx={p.x} cy={p.y} r={r + 5} fill="none" stroke="var(--origin-ink)" strokeWidth="2" />
+                  </>
                 )}
                 {/* Selection ring */}
                 {(isSelected || isHovered) && !isOrigin && (
                   <circle
                     cx={p.x}
                     cy={p.y}
-                    r={r + 4.5}
-                    fill="none"
+                    r={r + 5}
+                    fill="var(--brand-soft)"
                     stroke="var(--brand)"
-                    strokeWidth="2"
+                    strokeWidth="1.8"
                   />
                 )}
                 <circle
                   cx={p.x}
                   cy={p.y}
                   r={r}
-                  fill={fill}
-                  stroke="var(--surface)"
-                  strokeWidth="2"
-                />
-                <circle
-                  cx={p.x}
-                  cy={p.y}
-                  r={Math.max(2, r - 1.5)}
-                  fill="none"
-                  stroke="rgba(255, 255, 255, 0.32)"
-                  strokeWidth="1"
-                  style={{ pointerEvents: 'none' }}
+                  fill={`url(#sg-node-grad-${idx})`}
+                  stroke="var(--bg)"
+                  strokeWidth="1.8"
                 />
                 {/* Crisp white-haloed node label */}
                 <text

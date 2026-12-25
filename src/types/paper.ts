@@ -13,7 +13,11 @@ export type DomainId =
   | 'math'
   | 'chemistry'
   | 'economics'
-  | 'earth';
+  | 'earth'
+  | 'literature'
+  | 'philosophy'
+  | 'psychology'
+  | 'humanities';
 
 export type Difficulty = '入门' | '进阶' | '深入';
 
