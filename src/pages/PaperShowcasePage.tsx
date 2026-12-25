@@ -6,7 +6,7 @@ import { CitationObservatory } from '../components/showcase/CitationObservatory'
 import { KnowledgeConstellation } from '../components/showcase/KnowledgeConstellation';
 import { getPaperById } from '../data/catalog';
 import type { FormulaToken, Paper, RouteState } from '../types/paper';
-import { fetchOpenAlexWork, getCachedOpenAlexPaper } from '../utils/search';
+import { fetchOpenAlexWork, fetchRelatedOpenAlexWorks, getCachedOpenAlexPaper } from '../utils/search';
 import { formatAPA, formatBibTeX, formatMarkdown } from '../utils/storage';
 
 interface PaperShowcasePageProps {
@@ -52,6 +52,7 @@ export function PaperShowcasePage({
 }: PaperShowcasePageProps) {
   const [paper, setPaper] = useState<Paper | null>(() => getPaperById(paperId) || getCachedOpenAlexPaper(paperId) || null);
   const [loading, setLoading] = useState(false);
+  const [, setRelatedVersion] = useState(0);
 
   const [lens, setLens] = useState<'intuition' | 'arch' | 'deep'>('intuition');
   const [activeArchIdx, setActiveArchIdx] = useState(0);
@@ -65,11 +66,17 @@ export function PaperShowcasePage({
     if (local) {
       setPaper(local);
       setLoading(false);
+      if (local.relatedWorkIds?.length) {
+        fetchRelatedOpenAlexWorks(local.relatedWorkIds).then(() => setRelatedVersion((v) => v + 1));
+      }
     } else {
       setLoading(true);
       fetchOpenAlexWork(paperId).then((fetched) => {
         setPaper(fetched);
         setLoading(false);
+        if (fetched?.relatedWorkIds?.length) {
+          fetchRelatedOpenAlexWorks(fetched.relatedWorkIds).then(() => setRelatedVersion((v) => v + 1));
+        }
       });
     }
     setLens('intuition');
@@ -170,6 +177,8 @@ export function PaperShowcasePage({
             <DomainBadge domain={paper.category} theme={theme} />
             <span className="showcase-venue-pill">{paper.venue}</span>
             <span className="showcase-venue-pill">{paper.date}</span>
+            {paper.isOpenAccess && <span className="oa-tag">免费全文</span>}
+            {paper.doi && <span className="showcase-venue-pill">DOI: {paper.doi}</span>}
           </div>
 
           <h1 className="showcase-title">{paper.title}</h1>

@@ -2,6 +2,7 @@ import { ArrowUpRight } from 'lucide-react';
 import { useState } from 'react';
 import { getPaperById } from '../../data/catalog';
 import type { Paper } from '../../types/paper';
+import { getCachedOpenAlexPaper } from '../../utils/search';
 
 interface Props {
   paper: Paper;
@@ -12,7 +13,7 @@ export function KnowledgeConstellation({ paper, onOpenPaper }: Props) {
   const [hoveredId, setHoveredId] = useState<string | null>(null);
 
   const links = paper.constellation
-    .map((l) => ({ ...l, target: getPaperById(l.id) }))
+    .map((l) => ({ ...l, target: getPaperById(l.id) || getCachedOpenAlexPaper(l.id) }))
     .filter((l) => Boolean(l.target));
 
   const foundations = links.filter((l) => l.relation === 'foundation');
@@ -47,7 +48,13 @@ export function KnowledgeConstellation({ paper, onOpenPaper }: Props) {
         <span style={{ fontSize: '0.72rem', color: 'var(--faint)' }}>悬停预览 · 点击跳转</span>
       </div>
 
-      <div className="constellation-svg-wrap">
+      {links.length === 0 ? (
+        <div style={{ padding: 'var(--space-8) var(--space-4)', textAlign: 'center', fontSize: 'var(--text-sm)', color: 'var(--muted)' }}>
+          暂无可展示的关联文献节点
+        </div>
+      ) : (
+        <>
+          <div className="constellation-svg-wrap">
         <svg viewBox="0 0 520 300" width="100%" height="260" aria-label="论文知识脉络关系星图">
           {/* Background concentric rings */}
           <circle cx={center.x} cy={center.y} r="76" fill="none" stroke="var(--divider)" strokeDasharray="3 4" />
@@ -155,6 +162,8 @@ export function KnowledgeConstellation({ paper, onOpenPaper }: Props) {
             探索 <ArrowUpRight size={12} />
           </button>
         </div>
+      )}
+        </>
       )}
     </div>
   );

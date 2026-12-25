@@ -7,7 +7,13 @@ export type DomainId =
   | 'ml'
   | 'rl'
   | 'graph'
-  | 'systems';
+  | 'systems'
+  | 'biomed'
+  | 'physics'
+  | 'math'
+  | 'chemistry'
+  | 'economics'
+  | 'earth';
 
 export type Difficulty = '入门' | '进阶' | '深入';
 
@@ -30,6 +36,13 @@ export interface DomainInfo {
   darkSoftBg: string;
   darkColor: string;
   description: string;
+}
+
+export interface DisciplineFilter {
+  id: string;
+  label: string;
+  conceptIds: string; // OpenAlex concept IDs joined by '|'
+  domainFallback: DomainId;
 }
 
 export interface FormulaToken {
@@ -90,6 +103,10 @@ export interface RawPaper {
   brief: string;
   code?: string;
   openAlexId?: string;
+  doi?: string;
+  isOpenAccess?: boolean;
+  oaUrl?: string;
+  relatedWorkIds?: string[];
   pdfUrl?: string;
   absUrl?: string;
   source?: 'curated' | 'openalex';
@@ -134,17 +151,19 @@ export interface TopicCollection {
 export interface SearchFilters {
   query: string;
   domains: DomainId[];
+  disciplineId: string;
   yearFrom: number;
   yearTo: number;
   levels: Difficulty[];
   minCites: number;
   hasCode: boolean;
+  openAccessOnly: boolean;
   sortBy: 'recommended' | 'impact' | 'cites' | 'cites2026' | 'newest' | 'fastest' | 'easiest';
 }
 
 export type RouteState =
   | { page: 'home' }
-  | { page: 'explore'; query: string; mode: 'local' | 'openalex'; tag?: string }
+  | { page: 'explore'; query: string; mode: 'local' | 'openalex'; tag?: string; discipline?: string }
   | { page: 'paper'; id: string }
   | { page: 'topics' }
   | { page: 'topic'; id: string }

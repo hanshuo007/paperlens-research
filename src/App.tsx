@@ -138,6 +138,7 @@ export function App() {
           initialQuery={route.query}
           initialMode={route.mode}
           initialTag={route.tag}
+          initialDiscipline={route.discipline}
           theme={theme}
           savedIds={savedIds}
           compareIds={compareIds}

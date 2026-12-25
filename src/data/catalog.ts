@@ -1,8 +1,9 @@
 import type { Paper, RawPaper } from '../types/paper';
 import { PAPERS_PART_1 } from './papersPart1';
 import { PAPERS_PART_2 } from './papersPart2';
+import { PAPERS_PART_3 } from './papersPart3';
 
-const ALL_RAW_PAPERS: RawPaper[] = [...PAPERS_PART_1, ...PAPERS_PART_2];
+const ALL_RAW_PAPERS: RawPaper[] = [...PAPERS_PART_1, ...PAPERS_PART_2, ...PAPERS_PART_3];
 
 const PEAK_TOTAL_CITES = Math.max(...ALL_RAW_PAPERS.map((p) => p.cites), 1);
 const PEAK_2026_CITES = Math.max(...ALL_RAW_PAPERS.map((p) => p.history['2026'] ?? 0), 1);
@@ -16,14 +17,16 @@ export function computeImpactScore(cites: number, cites2026: number): number {
 
 export function hydratePaper(raw: RawPaper): Paper {
   const cites2026 = raw.history['2026'] ?? 0;
+  const isExternalId = raw.id.startsWith('W');
   return {
     ...raw,
     cites2026,
     impactScore: computeImpactScore(raw.cites, cites2026),
-    readingMinutes: Math.max(10, Math.round(raw.pages * 1.8)),
+    readingMinutes: Math.max(8, Math.round(raw.pages * 1.8)),
     source: raw.source ?? 'curated',
-    pdfUrl: raw.pdfUrl ?? (raw.id.startsWith('W') ? undefined : `https://arxiv.org/pdf/${raw.id}`),
-    absUrl: raw.absUrl ?? (raw.id.startsWith('W') ? `https://openalex.org/${raw.id}` : `https://arxiv.org/abs/${raw.id}`),
+    isOpenAccess: raw.isOpenAccess ?? !isExternalId,
+    pdfUrl: raw.pdfUrl ?? (isExternalId ? undefined : `https://arxiv.org/pdf/${raw.id}`),
+    absUrl: raw.absUrl ?? (isExternalId ? `https://openalex.org/${raw.id}` : `https://arxiv.org/abs/${raw.id}`),
   };
 }
 
@@ -33,19 +36,23 @@ export const PAPER_MAP: Record<string, Paper> = Object.fromEntries(
   CATALOG_PAPERS.map((p) => [p.id, p])
 );
 
+/* Multidisciplinary flagship picks shown cleanly on the standalone homepage dock */
 export const FEATURED_SHOWCASE_IDS: string[] = [
-  '1706.03762', // Attention Is All You Need
-  '2501.12948', // DeepSeek-R1
-  '2006.11239', // DDPM
-  '2106.09685', // LoRA
+  '1706.03762',   // Attention Is All You Need (CS/NLP)
+  'W3177828909',  // AlphaFold 2 (BioMed / AI4Science)
+  '2501.12948',   // DeepSeek-R1 (LLM)
+  'W2280200303',  // Gravitational Waves LIGO (Physics)
 ];
 
+const YEAR_SET = new Set(CATALOG_PAPERS.map((p) => p.year).filter((y) => y >= 2012));
+const SORTED_YEARS = Array.from(YEAR_SET).sort((a, b) => a - b);
+
 export const CATALOG_STATS = {
-  asOf: '2026-12-24',
+  asOf: '2026-12-25',
   count: CATALOG_PAPERS.length,
   peakTotalCites: PEAK_TOTAL_CITES,
   peak2026Cites: PEAK_2026_CITES,
-  years: [2014, 2015, 2016, 2017, 2018, 2020, 2021, 2022, 2023, 2024, 2025],
+  years: SORTED_YEARS.length ? SORTED_YEARS : [2014, 2015, 2016, 2017, 2018, 2020, 2021, 2022, 2023, 2024, 2025],
 };
 
 export function getPaperById(id: string): Paper | undefined {

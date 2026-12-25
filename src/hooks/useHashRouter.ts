@@ -12,8 +12,9 @@ export function parseHash(hash: string): RouteState {
     return {
       page: 'explore',
       query: params.get('q') || '',
-      mode: params.get('mode') === 'openalex' ? 'openalex' : 'local',
+      mode: params.get('mode') === 'local' ? 'local' : 'openalex',
       tag: params.get('tag') || undefined,
+      discipline: params.get('discipline') || 'all',
     };
   }
   if (pathPart.startsWith('paper/')) {
@@ -37,8 +38,9 @@ export function buildHash(route: RouteState): string {
     case 'explore': {
       const params = new URLSearchParams();
       if (route.query) params.set('q', route.query);
-      if (route.mode === 'openalex') params.set('mode', 'openalex');
+      if (route.mode === 'local') params.set('mode', 'local');
       if (route.tag) params.set('tag', route.tag);
+      if (route.discipline && route.discipline !== 'all') params.set('discipline', route.discipline);
       const qs = params.toString();
       return qs ? `#/explore?${qs}` : '#/explore';
     }

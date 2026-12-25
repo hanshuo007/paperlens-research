@@ -13,7 +13,7 @@ interface HomeSearchPageProps {
 
 export function HomeSearchPage({ onNavigate, onOpenMetrics }: HomeSearchPageProps) {
   const [query, setQuery] = useState('');
-  const [mode, setMode] = useState<'local' | 'openalex'>('local');
+  const [mode, setMode] = useState<'local' | 'openalex'>('openalex');
   const [focused, setFocused] = useState(false);
   const [selectedIdx, setSelectedIdx] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -45,7 +45,7 @@ export function HomeSearchPage({ onNavigate, onOpenMetrics }: HomeSearchPageProp
     return CATALOG_PAPERS.map((p) => ({ p, score: scorePaperMatch(p, query) }))
       .filter((x) => x.score > 0)
       .sort((a, b) => b.score - a.score)
-      .slice(0, 5)
+      .slice(0, 4)
       .map((x) => x.p);
   }, [query]);
 
@@ -82,21 +82,11 @@ export function HomeSearchPage({ onNavigate, onOpenMetrics }: HomeSearchPageProp
         </h1>
 
         <p className="home-subtitle">
-          搜索论文标题、作者、概念或 arXiv ID，进入交互式精读与原理可视化视图。
+          覆盖计算机、生物医学、物理、数学、化学与经济等全学科免费论文，支持关键词、DOI 与 arXiv ID。
         </p>
 
-        {/* Standalone Search Monolith */}
         <div className="home-search-wrap" ref={wrapRef}>
           <div className="home-mode-tabs" role="tablist" aria-label="检索范围">
-            <button
-              type="button"
-              role="tab"
-              aria-selected={mode === 'local'}
-              className={`home-mode-tab ${mode === 'local' ? 'is-active' : ''}`}
-              onClick={() => setMode('local')}
-            >
-              精选库 ({CATALOG_STATS.count})
-            </button>
             <button
               type="button"
               role="tab"
@@ -104,20 +94,29 @@ export function HomeSearchPage({ onNavigate, onOpenMetrics }: HomeSearchPageProp
               className={`home-mode-tab ${mode === 'openalex' ? 'is-active' : ''}`}
               onClick={() => setMode('openalex')}
             >
-              OpenAlex 全网
+              全学科全网 (2.5亿+)
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={mode === 'local'}
+              className={`home-mode-tab ${mode === 'local' ? 'is-active' : ''}`}
+              onClick={() => setMode('local')}
+            >
+              精选精读 ({CATALOG_STATS.count})
             </button>
           </div>
 
           <form className="home-search-box" role="search" onSubmit={handleSubmit}>
-            <Search size={18} className="home-search-icon" style={{ opacity: 0.65 }} />
+            <Search size={18} className="home-search-icon" />
             <input
               ref={inputRef}
               type="search"
               className="home-search-input"
               placeholder={
                 mode === 'openalex'
-                  ? '搜索全球学术论文（如 "diffusion transformer"）'
-                  : '搜索论文标题、作者、关键词或 arXiv ID'
+                  ? '输入中英文关键词、DOI 或 arXiv ID'
+                  : '搜索精选库标题、作者或关键词'
               }
               value={query}
               onFocus={() => setFocused(true)}
@@ -150,37 +149,41 @@ export function HomeSearchPage({ onNavigate, onOpenMetrics }: HomeSearchPageProp
             </div>
           </form>
 
-          {focused && query.trim() && suggestions.length > 0 && (
+          {focused && query.trim() && (
             <div className="home-dropdown" role="listbox" aria-label="即时论文建议">
-              <div className="home-dropdown-head">
-                <span>直达论文导读</span>
-                <span>Enter 查看全部</span>
-              </div>
-              {suggestions.map((p, idx) => (
-                <button
-                  key={p.id}
-                  type="button"
-                  className={`home-dropdown-item ${idx === selectedIdx ? 'is-selected' : ''}`}
-                  onMouseEnter={() => setSelectedIdx(idx)}
-                  onClick={() => onNavigate({ page: 'paper', id: p.id })}
-                >
-                  <div className="home-dropdown-main">
-                    <div className="home-dropdown-title">{p.title}</div>
-                    <div className="home-dropdown-meta">
-                      <span style={{ color: 'var(--brand)', fontWeight: 600 }}>{DOMAINS[p.category].label}</span>
-                      <span>{p.venue}</span>
-                      <span>引用 {p.cites.toLocaleString()}</span>
-                    </div>
+              {suggestions.length > 0 && (
+                <>
+                  <div className="home-dropdown-head">
+                    <span>直达精选导读</span>
+                    <span>Enter 全网检索</span>
                   </div>
-                </button>
-              ))}
+                  {suggestions.map((p, idx) => (
+                    <button
+                      key={p.id}
+                      type="button"
+                      className={`home-dropdown-item ${idx === selectedIdx ? 'is-selected' : ''}`}
+                      onMouseEnter={() => setSelectedIdx(idx)}
+                      onClick={() => onNavigate({ page: 'paper', id: p.id })}
+                    >
+                      <div className="home-dropdown-main">
+                        <div className="home-dropdown-title">{p.title}</div>
+                        <div className="home-dropdown-meta">
+                          <span style={{ color: 'var(--brand)', fontWeight: 600 }}>{DOMAINS[p.category].label}</span>
+                          <span>{p.venue}</span>
+                          <span>引用 {p.cites.toLocaleString()}</span>
+                        </div>
+                      </div>
+                    </button>
+                  ))}
+                </>
+              )}
               <button
                 type="button"
                 className="home-dropdown-foot"
                 style={{ width: '100%', border: 'none', cursor: 'pointer' }}
-                onClick={() => handleSubmit()}
+                onClick={() => onNavigate({ page: 'explore', query: query.trim(), mode: 'openalex' })}
               >
-                <span>在全部结果中查看 “{query}”</span>
+                <span>在 2.5 亿+ 全学科免费文献中检索 “{query}”</span>
               </button>
             </div>
           )}
@@ -193,7 +196,7 @@ export function HomeSearchPage({ onNavigate, onOpenMetrics }: HomeSearchPageProp
               key={item.label}
               type="button"
               className="home-chip"
-              onClick={() => handleSubmit(undefined, item.query)}
+              onClick={() => onNavigate({ page: 'explore', query: item.query, mode: 'openalex' })}
             >
               {item.label}
             </button>
@@ -201,8 +204,8 @@ export function HomeSearchPage({ onNavigate, onOpenMetrics }: HomeSearchPageProp
         </div>
       </div>
 
-      <div className="home-dock anim-enter" style={{ animationDelay: '0.08s' }}>
-        <div className="home-dock-label">精选导读</div>
+      <div className="home-dock anim-enter" style={{ animationDelay: '0.06s' }}>
+        <div className="home-dock-label">跨学科精选导读</div>
         <div className="home-dock-grid">
           {featuredPapers.map((p) =>
             p ? (
@@ -226,8 +229,8 @@ export function HomeSearchPage({ onNavigate, onOpenMetrics }: HomeSearchPageProp
 
       <footer className="home-footer-links">
         <span>更新于 {CATALOG_STATS.asOf}</span>
-        <a href="https://arxiv.org" target="_blank" rel="noreferrer">arXiv</a>
         <a href="https://openalex.org" target="_blank" rel="noreferrer">OpenAlex</a>
+        <a href="https://arxiv.org" target="_blank" rel="noreferrer">arXiv</a>
         <button type="button" style={{ border: 'none', background: 'transparent', fontSize: 'inherit', color: 'inherit' }} onClick={onOpenMetrics}>
           指标说明
         </button>

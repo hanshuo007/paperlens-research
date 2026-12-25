@@ -84,7 +84,7 @@ export function Navbar({
           </nav>
 
           <div className="pl-nav-tools">
-            <button type="button" className="pl-tool-btn" onClick={onOpenMetrics}>
+            <button type="button" className="pl-tool-btn metrics-btn" onClick={onOpenMetrics}>
               <span className="label-hide-sm">指标说明</span>
             </button>
 
