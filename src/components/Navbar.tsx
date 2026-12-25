@@ -44,22 +44,20 @@ export function Navbar({
             }}
           >
             <svg className="pl-brand-mark" viewBox="0 0 24 24" aria-hidden="true">
-              <line x1="6" y1="7" x2="17" y2="6" stroke="var(--graph-y2)" strokeWidth="1.4" />
-              <line x1="6" y1="7" x2="10" y2="18" stroke="var(--graph-y2)" strokeWidth="1.4" />
-              <line x1="17" y1="6" x2="19" y2="16" stroke="var(--graph-y2)" strokeWidth="1.4" />
-              <line x1="10" y1="18" x2="19" y2="16" stroke="var(--graph-y2)" strokeWidth="1.4" />
-              <line x1="17" y1="6" x2="10" y2="18" stroke="var(--graph-y1)" strokeWidth="1.2" />
-              <circle cx="6" cy="7" r="3" fill="var(--graph-y2)" />
-              <circle cx="17" cy="6" r="3.6" fill="var(--graph-y4)" />
-              <circle cx="10" cy="18" r="2.8" fill="var(--brand)" />
-              <circle cx="19" cy="16" r="2.2" fill="var(--graph-y3)" />
+              <circle cx="12" cy="12" r="9.5" fill="none" stroke="var(--stroke-strong)" strokeWidth="1.2" />
+              <line x1="7.5" y1="8.5" x2="16.5" y2="7.5" stroke="var(--brand)" strokeWidth="1.1" strokeOpacity="0.6" />
+              <line x1="7.5" y1="8.5" x2="11" y2="16.5" stroke="var(--brand)" strokeWidth="1.1" strokeOpacity="0.6" />
+              <line x1="16.5" y1="7.5" x2="11" y2="16.5" stroke="var(--brand)" strokeWidth="1.1" strokeOpacity="0.6" />
+              <circle cx="7.5" cy="8.5" r="2.1" fill="var(--graph-y2)" />
+              <circle cx="16.5" cy="7.5" r="2.4" fill="var(--brand)" />
+              <circle cx="11" cy="16.5" r="1.9" fill="var(--graph-y4)" />
             </svg>
-            <span className="pl-brand-text">PAPERLENS</span>
+            <span className="pl-brand-text">PaperLens</span>
           </a>
 
           {!isHome && (
             <form className="pl-nav-search" role="search" onSubmit={handleNavSearch}>
-              <Search size={15} className="pl-nav-search-icon" aria-hidden="true" />
+              <Search size={14} className="pl-nav-search-icon" aria-hidden="true" />
               <input
                 type="search"
                 value={navQuery}
@@ -100,7 +98,7 @@ export function Navbar({
                   onNavigate({ page: 'saved' });
                 }}
               >
-                书架
+                <span>书架</span>
                 {savedCount > 0 && <span className="pl-nav-count">{savedCount}</span>}
               </a>
             </nav>
@@ -111,7 +109,7 @@ export function Navbar({
                 className={`pl-tool-btn ${compareCount > 0 ? 'has-count' : ''}`}
                 onClick={onOpenCompare}
               >
-                对比{compareCount > 0 ? ` (${compareCount})` : ''}
+                对比{compareCount > 0 ? ` · ${compareCount}` : ''}
               </button>
               <button type="button" className="pl-tool-btn metrics-btn" onClick={onOpenMetrics}>
                 关于
@@ -123,7 +121,7 @@ export function Navbar({
                 aria-label={theme === 'dark' ? '切换浅色模式' : '切换深色模式'}
                 title={theme === 'dark' ? '切换浅色模式' : '切换深色模式'}
               >
-                {theme === 'dark' ? <Sun size={16} /> : <Moon size={16} />}
+                {theme === 'dark' ? <Sun size={15} /> : <Moon size={15} />}
               </button>
             </div>
           </div>

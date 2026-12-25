@@ -22,20 +22,32 @@ interface Pos {
 }
 
 const LIGHT_STOPS = [
-  [220, 228, 227], // #dce4e3
-  [180, 201, 201], // #b4c9c9
-  [125, 162, 163], // #7da2a3
-  [70, 120, 122],  // #46787a
-  [23, 74, 77],    // #174a4d
+  [219, 230, 234], // #dbe6ea
+  [167, 197, 207], // #a7c5cf
+  [98, 146, 164],  // #6292a4
+  [42, 95, 120],   // #2a5f78
+  [16, 55, 77],    // #10374d
 ];
 
 const DARK_STOPS = [
-  [51, 65, 85],    // #334155
-  [42, 83, 89],    // #2a5359
-  [36, 114, 118],  // #247276
-  [42, 157, 159],  // #2a9d9f
-  [94, 234, 212],  // #5eead4
+  [41, 53, 72],    // #293548
+  [49, 92, 112],   // #315c70
+  [45, 131, 158],  // #2d839e
+  [59, 178, 201],  // #3bb2c9
+  [126, 232, 250], // #7ee8fa
 ];
+
+function curvedEdgePath(x1: number, y1: number, x2: number, y2: number, flip: number): string {
+  const mx = (x1 + x2) / 2;
+  const my = (y1 + y2) / 2;
+  const dx = x2 - x1;
+  const dy = y2 - y1;
+  const len = Math.sqrt(dx * dx + dy * dy) || 1;
+  const offset = Math.min(20, len * 0.075) * flip;
+  const cx = mx - (dy / len) * offset;
+  const cy = my + (dx / len) * offset;
+  return `M ${x1.toFixed(1)} ${y1.toFixed(1)} Q ${cx.toFixed(1)} ${cy.toFixed(1)} ${x2.toFixed(1)} ${y2.toFixed(1)}`;
+}
 
 function lerpColor(t: number, theme: 'light' | 'dark'): string {
   const stops = theme === 'dark' ? DARK_STOPS : LIGHT_STOPS;
@@ -380,8 +392,8 @@ export function StarConstellation({
 
   const legendGrad =
     theme === 'dark'
-      ? 'linear-gradient(90deg, #334155 0%, #2a5359 25%, #247276 50%, #2a9d9f 75%, #5eead4 100%)'
-      : 'linear-gradient(90deg, #dce4e3 0%, #b4c9c9 25%, #7da2a3 50%, #46787a 75%, #174a4d 100%)';
+      ? 'linear-gradient(90deg, #293548 0%, #315c70 25%, #2d839e 50%, #3bb2c9 75%, #7ee8fa 100%)'
+      : 'linear-gradient(90deg, #dbe6ea 0%, #a7c5cf 25%, #6292a4 50%, #2a5f78 75%, #10374d 100%)';
 
   const hasFocusDim = Boolean(hoveredId) || (selectedId !== origin.id);
 
@@ -414,7 +426,7 @@ export function StarConstellation({
         onWheel={handleWheel}
         aria-label="论文力导向关联星图"
       >
-        {/* Similarity & citation edges */}
+        {/* Curved organic similarity & citation edges */}
         <g className="sg-edges">
           {edges.map((e, i) => {
             const pa = positions[e.source];
@@ -424,19 +436,18 @@ export function StarConstellation({
             const strokeColor = isIncident
               ? 'var(--brand)'
               : 'var(--stroke-strong)';
-            const baseOp = e.kind === 'origin' ? 0.5 : 0.34;
-            const op = hasFocusDim ? (isIncident ? 0.85 : 0.1) : baseOp + e.weight * 0.15;
-            const width = isIncident ? 1.8 + e.weight * 1.2 : 0.85 + e.weight * 1.1;
+            const baseOp = e.kind === 'origin' ? 0.56 : 0.36;
+            const op = hasFocusDim ? (isIncident ? 0.88 : 0.1) : baseOp + e.weight * 0.16;
+            const width = isIncident ? 1.8 + e.weight * 1.1 : 0.9 + e.weight * 1.05;
             return (
-              <line
+              <path
                 key={`${e.source}-${e.target}-${i}`}
-                x1={pa.x}
-                y1={pa.y}
-                x2={pb.x}
-                y2={pb.y}
+                d={curvedEdgePath(pa.x, pa.y, pb.x, pb.y, i % 2 === 0 ? 1 : -1)}
+                fill="none"
                 stroke={strokeColor}
                 strokeWidth={width}
                 strokeOpacity={op}
+                strokeLinecap="round"
                 style={{ transition: 'stroke-opacity 0.16s, stroke 0.16s' }}
               />
             );
@@ -508,8 +519,17 @@ export function StarConstellation({
                   cy={p.y}
                   r={r}
                   fill={fill}
-                  stroke="var(--bg)"
+                  stroke="var(--surface)"
                   strokeWidth="2"
+                />
+                <circle
+                  cx={p.x}
+                  cy={p.y}
+                  r={Math.max(2, r - 1.5)}
+                  fill="none"
+                  stroke="rgba(255, 255, 255, 0.32)"
+                  strokeWidth="1"
+                  style={{ pointerEvents: 'none' }}
                 />
                 {/* Crisp white-haloed node label */}
                 <text

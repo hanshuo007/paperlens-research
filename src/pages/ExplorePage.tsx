@@ -1,9 +1,9 @@
-import { Loader2 } from 'lucide-react';
+import { Loader2, Search, X } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { DomainBadge, ImpactRing } from '../components/DomainBadge';
-import { CATALOG_PAPERS, CATALOG_STATS } from '../data/catalog';
+import { CATALOG_PAPERS } from '../data/catalog';
 import { DOMAIN_LIST, OPENALEX_DISCIPLINES } from '../data/domains';
-import type { Difficulty, DomainId, Paper, RouteState, SearchFilters } from '../types/paper';
+import type { DomainId, Paper, RouteState, SearchFilters } from '../types/paper';
 import { filterAndSortPapers, POPULAR_QUERIES, searchOpenAlex } from '../utils/search';
 
 interface ExplorePageProps {
@@ -49,7 +49,6 @@ export function ExplorePage({
     DEFAULT_FILTERS(initialQuery || initialTag || '', initialDiscipline)
   );
   const [view, setView] = useState<'list' | 'grid'>('list');
-  const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
 
   const [remotePapers, setRemotePapers] = useState<Paper[]>([]);
   const [remoteTotal, setRemoteTotal] = useState(0);
@@ -128,27 +127,10 @@ export function ExplorePage({
     return filterAndSortPapers(CATALOG_PAPERS, filters);
   }, [mode, remotePapers, filters]);
 
-  const yearCounts = useMemo(() => {
-    const map: Record<number, number> = {};
-    for (const y of CATALOG_STATS.years) map[y] = 0;
-    for (const p of CATALOG_PAPERS) {
-      if (p.year in map) map[p.year]++;
-    }
-    return map;
-  }, []);
-  const maxYearCount = Math.max(...Object.values(yearCounts), 1);
-
   const toggleDomain = (d: DomainId) => {
     setFilters((prev) => ({
       ...prev,
       domains: prev.domains.includes(d) ? prev.domains.filter((x) => x !== d) : [...prev.domains, d],
-    }));
-  };
-
-  const toggleLevel = (lvl: Difficulty) => {
-    setFilters((prev) => ({
-      ...prev,
-      levels: prev.levels.includes(lvl) ? prev.levels.filter((x) => x !== lvl) : [...prev.levels, lvl],
     }));
   };
 
@@ -159,7 +141,8 @@ export function ExplorePage({
 
   return (
     <main className="explore-page anim-enter">
-      <div className="explore-search-banner">
+      {/* Row 1: Unified Search Bar + Segmented Source Switch */}
+      <header className="explore-header">
         <div className="explore-search-row">
           <form
             className="explore-search-form"
@@ -169,6 +152,7 @@ export function ExplorePage({
               onNavigate({ page: 'explore', query: filters.query.trim(), mode, discipline: filters.disciplineId });
             }}
           >
+            <Search size={16} className="explore-search-icon" aria-hidden="true" />
             <input
               type="search"
               value={filters.query}
@@ -176,7 +160,7 @@ export function ExplorePage({
                 setFilters((prev) => ({ ...prev, query: e.target.value }));
                 setRemotePage(1);
               }}
-              placeholder="输入关键词、DOI 或 arXiv 编号…"
+              placeholder="搜索论文标题、关键词、DOI 或 arXiv 编号…"
               aria-label="搜索论文"
             />
             {filters.query && (
@@ -189,7 +173,7 @@ export function ExplorePage({
                 }}
                 aria-label="清空"
               >
-                ×
+                <X size={15} />
               </button>
             )}
             <button type="submit" className="btn-primary">
@@ -218,9 +202,137 @@ export function ExplorePage({
           </div>
         </div>
 
-        <div className="explore-source-bar">
+        {/* Row 2: Horizontal Discipline / Domain Pill Strip */}
+        <div className="explore-ribbon-scroll" aria-label="学科筛选">
+          {mode === 'openalex' ? (
+            OPENALEX_DISCIPLINES.map((disc) => (
+              <button
+                key={disc.id}
+                type="button"
+                className={`ribbon-pill ${filters.disciplineId === disc.id ? 'is-active' : ''}`}
+                onClick={() => {
+                  setFilters((prev) => ({ ...prev, disciplineId: disc.id }));
+                  setRemotePage(1);
+                }}
+              >
+                {disc.label}
+              </button>
+            ))
+          ) : (
+            <>
+              <button
+                type="button"
+                className={`ribbon-pill ${filters.domains.length === 0 ? 'is-active' : ''}`}
+                onClick={() => setFilters((prev) => ({ ...prev, domains: [] }))}
+              >
+                全部领域
+              </button>
+              {DOMAIN_LIST.filter((d) => CATALOG_PAPERS.some((p) => p.category === d.id)).map((d) => (
+                <button
+                  key={d.id}
+                  type="button"
+                  className={`ribbon-pill ${filters.domains.includes(d.id) ? 'is-active' : ''}`}
+                  onClick={() => toggleDomain(d.id)}
+                >
+                  {d.label}
+                </button>
+              ))}
+            </>
+          )}
+        </div>
+
+        {/* Row 3: Quick Hot Queries + Inline Filter Toolbar */}
+        <div className="explore-toolbar">
+          <div className="explore-count">
+            <h2>
+              {filters.query
+                ? `“${filters.query}”`
+                : mode === 'openalex'
+                  ? '全学科开放文献流'
+                  : '典藏交互精读'}
+            </h2>
+            <span className="explore-meta-sub">
+              {loadingRemote
+                ? '正在检索…'
+                : mode === 'openalex'
+                  ? `约 ${remoteTotal.toLocaleString()} 条 · ${translatedQuery ? `${remoteSourceName} (${translatedQuery})` : remoteSourceName}`
+                  : `共 ${results.length} 篇`}
+            </span>
+          </div>
+
+          <div className="explore-controls">
+            <button
+              type="button"
+              className={`inline-toggle-pill ${filters.openAccessOnly ? 'is-active' : ''}`}
+              onClick={() => {
+                setFilters((prev) => ({ ...prev, openAccessOnly: !prev.openAccessOnly }));
+                setRemotePage(1);
+              }}
+            >
+              仅 OA 免费全文
+            </button>
+
+            <select
+              className="pl-select"
+              value={filters.yearFrom}
+              onChange={(e) => {
+                setFilters((prev) => ({ ...prev, yearFrom: Number(e.target.value) }));
+                setRemotePage(1);
+              }}
+              aria-label="起始年份"
+            >
+              <option value={1940}>不限年份</option>
+              <option value={2024}>2024+</option>
+              <option value={2020}>2020+</option>
+              <option value={2015}>2015+</option>
+              <option value={2010}>2010+</option>
+              <option value={2000}>2000+</option>
+            </select>
+
+            <select
+              className="pl-select"
+              value={filters.minCites}
+              onChange={(e) => {
+                setFilters((prev) => ({ ...prev, minCites: Number(e.target.value) }));
+                setRemotePage(1);
+              }}
+              aria-label="最低引用"
+            >
+              <option value={0}>不限引用</option>
+              <option value={100}>100+ 引</option>
+              <option value={1000}>1,000+ 引</option>
+              <option value={10000}>10,000+ 引</option>
+            </select>
+
+            <select
+              className="pl-select"
+              value={filters.sortBy}
+              onChange={(e) => {
+                setFilters((prev) => ({ ...prev, sortBy: e.target.value as SearchFilters['sortBy'] }));
+                setRemotePage(1);
+              }}
+              aria-label="排序方式"
+            >
+              <option value="recommended">{mode === 'openalex' ? '相关度' : '综合推荐'}</option>
+              <option value="cites">引用最多</option>
+              <option value="newest">最新发表</option>
+              {mode === 'local' && <option value="impact">影响力最高</option>}
+            </select>
+
+            <div className="view-toggle">
+              <button type="button" className={view === 'list' ? 'is-active' : ''} onClick={() => setView('list')}>
+                列表
+              </button>
+              <button type="button" className={view === 'grid' ? 'is-active' : ''} onClick={() => setView('grid')}>
+                双栏
+              </button>
+            </div>
+          </div>
+        </div>
+
+        {!filters.query && (
           <div className="explore-chips">
-            <span>热门：</span>
+            <span className="explore-chips-label">推荐检索：</span>
             {POPULAR_QUERIES.slice(0, 6).map((q) => (
               <button
                 key={q.label}
@@ -235,353 +347,134 @@ export function ExplorePage({
               </button>
             ))}
           </div>
-          <span>
-            {mode === 'openalex'
-              ? translatedQuery
-                ? `${remoteSourceName} · ${translatedQuery}`
-                : `${remoteSourceName} · 自动容灾`
-              : `典藏库共 ${CATALOG_PAPERS.length} 篇`}
-          </span>
-        </div>
-      </div>
+        )}
+      </header>
 
-      <button
-        type="button"
-        className="btn-secondary mobile-filter-toggle"
-        onClick={() => setMobileFiltersOpen((v) => !v)}
-      >
-        {mobileFiltersOpen ? '收起筛选目录' : '展开筛选目录'}
-      </button>
-
-      <div className="explore-layout">
-        <aside className={`explore-sidebar ${mobileFiltersOpen ? 'is-open' : ''}`} aria-label="筛选条件">
-          <div className="sidebar-head">
-            <h3>Filters · 筛选</h3>
-            <button type="button" className="btn-ghost" onClick={resetFilters}>
-              重置
+      {/* Editorial Results Stream */}
+      <section className="explore-results-col">
+        {loadingRemote ? (
+          <div className="empty-state">
+            <Loader2 size={20} color="var(--brand)" className="spin" />
+            <div className="empty-state-title">正在检索免费学术索引…</div>
+          </div>
+        ) : remoteError ? (
+          <div className="empty-state">
+            <div className="empty-state-title">检索源暂时无响应</div>
+            <p className="empty-state-desc">{remoteError}</p>
+            <button type="button" className="btn-secondary" onClick={() => setMode('local')}>
+              切回典藏精读库
             </button>
           </div>
-
-          <div className="sidebar-section">
-            <label className="facet-item">
-              <span style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-2)', fontWeight: 600, color: 'var(--ink)' }}>
-                <input
-                  type="checkbox"
-                  checked={filters.openAccessOnly}
-                  onChange={(e) => {
-                    setFilters((prev) => ({ ...prev, openAccessOnly: e.target.checked }));
-                    setRemotePage(1);
-                  }}
-                />
-                仅看免费全文 (OA)
-              </span>
-            </label>
+        ) : results.length === 0 ? (
+          <div className="empty-state">
+            <div className="empty-state-title">未找到符合条件的文献</div>
+            <button type="button" className="btn-secondary" onClick={resetFilters}>
+              重置筛选
+            </button>
           </div>
-
-          {mode === 'openalex' ? (
-            <div className="sidebar-section">
-              <div className="sidebar-section-title">学科门类</div>
-              <div className="facet-list">
-                {OPENALEX_DISCIPLINES.map((disc) => (
-                  <button
-                    key={disc.id}
-                    type="button"
-                    className={`disc-btn ${filters.disciplineId === disc.id ? 'is-active' : ''}`}
-                    onClick={() => {
-                      setFilters((prev) => ({ ...prev, disciplineId: disc.id }));
-                      setRemotePage(1);
-                    }}
+        ) : (
+          <>
+            <div className={view === 'grid' ? 'papers-grid' : 'papers-list'}>
+              {results.map((paper) => {
+                const isSaved = savedIds.includes(paper.id);
+                const isCompared = compareIds.includes(paper.id);
+                return (
+                  <article
+                    key={paper.id}
+                    className="paper-card"
+                    onClick={() => onNavigate({ page: 'paper', id: paper.id })}
                   >
-                    {disc.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-          ) : (
-            <div className="sidebar-section">
-              <div className="sidebar-section-title">细分领域</div>
-              <div className="facet-list">
-                {DOMAIN_LIST.map((d) => {
-                  const count = CATALOG_PAPERS.filter((p) => p.category === d.id).length;
-                  if (count === 0) return null;
-                  return (
-                    <div key={d.id} className="facet-item">
-                      <label>
-                        <input
-                          type="checkbox"
-                          checked={filters.domains.includes(d.id)}
-                          onChange={() => toggleDomain(d.id)}
-                        />
-                        <span>{d.label}</span>
-                      </label>
-                      <span className="facet-count">{count}</span>
+                    <div className="paper-card-top">
+                      <div className="paper-card-meta-left">
+                        <DomainBadge domain={paper.category} theme={theme} />
+                        <span>{paper.venue} · {paper.year}</span>
+                        {paper.isOpenAccess && <span className="oa-tag">OA 免费全文</span>}
+                      </div>
                     </div>
-                  );
-                })}
-              </div>
-            </div>
-          )}
 
-          <div className="sidebar-section">
-            <div className="sidebar-section-title">出版年份</div>
-            {mode === 'local' && (
-              <div className="year-hist" aria-hidden="true">
-                {CATALOG_STATS.years.map((y) => {
-                  const cnt = yearCounts[y] || 0;
-                  const inRange = y >= filters.yearFrom && y <= filters.yearTo;
-                  return (
-                    <button
-                      key={y}
-                      type="button"
-                      className={`year-bar-btn ${inRange ? 'is-in-range' : ''}`}
-                      title={`${y} 年：${cnt} 篇`}
-                      onClick={() => setFilters((prev) => ({ ...prev, yearFrom: y, yearTo: y }))}
-                    >
-                      <div className="year-bar-fill" style={{ height: `${Math.max(12, (cnt / maxYearCount) * 100)}%` }} />
-                    </button>
-                  );
-                })}
-              </div>
+                    <div className="paper-card-body">
+                      <div className="paper-card-main">
+                        <h3 className="paper-card-title">{paper.title}</h3>
+                        <p className="paper-card-authors">{paper.authors.slice(0, 5).join(', ')}</p>
+                        <p className="paper-card-brief">{paper.brief}</p>
+                      </div>
+                      <ImpactRing score={paper.impactScore} />
+                    </div>
+
+                    <div className="paper-card-foot" onClick={(e) => e.stopPropagation()}>
+                      <div className="paper-card-stats">
+                        <span className="paper-card-stat">引用 <strong>{paper.cites.toLocaleString()}</strong></span>
+                        {paper.source === 'curated' && (
+                          <span className="paper-card-stat">精读 {paper.readingMinutes} min</span>
+                        )}
+                      </div>
+
+                      <div className="paper-card-actions">
+                        <button
+                          type="button"
+                          className="card-action-btn is-graph"
+                          onClick={() => onNavigate({ page: 'paper', id: paper.id })}
+                        >
+                          打开星图 →
+                        </button>
+                        {paper.pdfUrl && (
+                          <a href={paper.pdfUrl} target="_blank" rel="noreferrer" className="card-action-btn">
+                            PDF ↗
+                          </a>
+                        )}
+                        <button
+                          type="button"
+                          className={`card-action-btn ${isCompared ? 'is-active' : ''}`}
+                          onClick={() => onToggleCompare(paper.id)}
+                        >
+                          {isCompared ? '已选' : '对比'}
+                        </button>
+                        <button
+                          type="button"
+                          className={`card-action-btn ${isSaved ? 'is-active' : ''}`}
+                          onClick={() => onToggleSave(paper.id)}
+                        >
+                          {isSaved ? '已藏' : '收藏'}
+                        </button>
+                      </div>
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+
+            {mode === 'openalex' && remoteTotalPages > 1 && (
+              <nav className="pagination-bar" aria-label="分页">
+                <button
+                  type="button"
+                  className="btn-secondary"
+                  disabled={remotePage <= 1}
+                  onClick={() => {
+                    setRemotePage((p) => Math.max(1, p - 1));
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                  }}
+                >
+                  ← 上一页
+                </button>
+                <span className="pagination-status">
+                  {remotePage} / {remoteTotalPages}
+                </span>
+                <button
+                  type="button"
+                  className="btn-secondary"
+                  disabled={remotePage >= remoteTotalPages}
+                  onClick={() => {
+                    setRemotePage((p) => Math.min(remoteTotalPages, p + 1));
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                  }}
+                >
+                  下一页 →
+                </button>
+              </nav>
             )}
-            <div className="year-range-row">
-              <select
-                className="pl-select"
-                value={filters.yearFrom}
-                onChange={(e) => {
-                  setFilters((prev) => ({ ...prev, yearFrom: Number(e.target.value) }));
-                  setRemotePage(1);
-                }}
-                aria-label="起始年份"
-              >
-                {[1940, 1980, 2000, 2010, 2015, 2018, 2020, 2022, 2024, 2025].map((y) => (
-                  <option key={y} value={y}>{y}</option>
-                ))}
-              </select>
-              <span>—</span>
-              <select
-                className="pl-select"
-                value={filters.yearTo}
-                onChange={(e) => {
-                  setFilters((prev) => ({ ...prev, yearTo: Number(e.target.value) }));
-                  setRemotePage(1);
-                }}
-                aria-label="结束年份"
-              >
-                {[2026, 2025, 2024, 2023, 2022, 2020, 2015, 2010, 2000].map((y) => (
-                  <option key={y} value={y}>{y}</option>
-                ))}
-              </select>
-            </div>
-          </div>
-
-          {mode === 'local' && (
-            <div className="sidebar-section">
-              <div className="sidebar-section-title">难度分级</div>
-              <div className="lab-pill-group">
-                {(['入门', '进阶', '深入'] as Difficulty[]).map((lvl) => (
-                  <button
-                    key={lvl}
-                    type="button"
-                    className={`lab-pill ${filters.levels.includes(lvl) ? 'is-active' : ''}`}
-                    onClick={() => toggleLevel(lvl)}
-                  >
-                    {lvl}
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
-
-          <div className="sidebar-section">
-            <div className="sidebar-section-title">最低引用</div>
-            <select
-              className="pl-select"
-              value={filters.minCites}
-              onChange={(e) => {
-                setFilters((prev) => ({ ...prev, minCites: Number(e.target.value) }));
-                setRemotePage(1);
-              }}
-            >
-              <option value={0}>不限</option>
-              <option value={100}>100+</option>
-              <option value={1000}>1,000+</option>
-              <option value={10000}>10,000+</option>
-            </select>
-          </div>
-        </aside>
-
-        <section className="explore-results-col">
-          <div className="explore-toolbar">
-            <div className="explore-count">
-              <h2>
-                {filters.query
-                  ? `“${filters.query}”`
-                  : mode === 'openalex'
-                    ? '跨学科典藏目录'
-                    : '全部交互典藏'}
-              </h2>
-              <span>
-                {loadingRemote
-                  ? '检索中…'
-                  : mode === 'openalex'
-                    ? `约 ${remoteTotal.toLocaleString()} 条`
-                    : `共 ${results.length} 篇`}
-              </span>
-            </div>
-
-            <div className="explore-controls">
-              <select
-                className="pl-select"
-                style={{ width: 120 }}
-                value={filters.sortBy}
-                onChange={(e) => {
-                  setFilters((prev) => ({ ...prev, sortBy: e.target.value as SearchFilters['sortBy'] }));
-                  setRemotePage(1);
-                }}
-                aria-label="排序方式"
-              >
-                <option value="recommended">{mode === 'openalex' ? '相关度' : '综合推荐'}</option>
-                <option value="cites">引用最多</option>
-                <option value="newest">最新发表</option>
-                {mode === 'local' && <option value="impact">影响力最高</option>}
-                {mode === 'local' && <option value="fastest">用时最短</option>}
-              </select>
-
-              <div className="view-toggle">
-                <button type="button" className={view === 'list' ? 'is-active' : ''} onClick={() => setView('list')}>
-                  目录
-                </button>
-                <button type="button" className={view === 'grid' ? 'is-active' : ''} onClick={() => setView('grid')}>
-                  双栏
-                </button>
-              </div>
-            </div>
-          </div>
-
-          {loadingRemote ? (
-            <div className="empty-state">
-              <Loader2 size={20} color="var(--brand)" className="spin" />
-              <div className="empty-state-title">正在检索免费学术索引…</div>
-            </div>
-          ) : remoteError ? (
-            <div className="empty-state">
-              <div className="empty-state-title">检索源暂时无响应</div>
-              <p style={{ margin: 0, color: 'var(--muted)' }}>{remoteError}</p>
-              <button type="button" className="btn-secondary" onClick={() => setMode('local')}>
-                切回典藏精读库
-              </button>
-            </div>
-          ) : results.length === 0 ? (
-            <div className="empty-state">
-              <div className="empty-state-title">未找到符合条件的文献</div>
-              <button type="button" className="btn-secondary" onClick={resetFilters}>
-                重置筛选
-              </button>
-            </div>
-          ) : (
-            <>
-              <div className={view === 'grid' ? 'papers-grid' : 'papers-list'}>
-                {results.map((paper) => {
-                  const isSaved = savedIds.includes(paper.id);
-                  const isCompared = compareIds.includes(paper.id);
-                  return (
-                    <article
-                      key={paper.id}
-                      className="paper-card"
-                      onClick={() => onNavigate({ page: 'paper', id: paper.id })}
-                    >
-                      <div className="paper-card-top">
-                        <div className="paper-card-meta-left">
-                          <DomainBadge domain={paper.category} theme={theme} />
-                          <span>{paper.venue} · {paper.year}</span>
-                          {paper.isOpenAccess && <span className="oa-tag">OA 免费全文</span>}
-                        </div>
-                      </div>
-
-                      <div className="paper-card-body">
-                        <div className="paper-card-main">
-                          <h3 className="paper-card-title">{paper.title}</h3>
-                          <p className="paper-card-authors">{paper.authors.slice(0, 5).join(', ')}</p>
-                          <p className="paper-card-brief">{paper.brief}</p>
-                        </div>
-                        <ImpactRing score={paper.impactScore} />
-                      </div>
-
-                      <div className="paper-card-foot" onClick={(e) => e.stopPropagation()}>
-                        <div className="paper-card-stats">
-                          <span className="paper-card-stat">引用 <strong>{paper.cites.toLocaleString()}</strong></span>
-                          {paper.source === 'curated' && (
-                            <span className="paper-card-stat">精读 {paper.readingMinutes} min</span>
-                          )}
-                        </div>
-
-                        <div className="paper-card-actions">
-                          <button
-                            type="button"
-                            className="card-action-btn is-graph"
-                            onClick={() => onNavigate({ page: 'paper', id: paper.id })}
-                          >
-                            构建星图 →
-                          </button>
-                          {paper.pdfUrl && (
-                            <a href={paper.pdfUrl} target="_blank" rel="noreferrer" className="card-action-btn">
-                              PDF ↗
-                            </a>
-                          )}
-                          <button
-                            type="button"
-                            className={`card-action-btn ${isCompared ? 'is-active' : ''}`}
-                            onClick={() => onToggleCompare(paper.id)}
-                          >
-                            {isCompared ? '已选' : '对比'}
-                          </button>
-                          <button
-                            type="button"
-                            className={`card-action-btn ${isSaved ? 'is-active' : ''}`}
-                            onClick={() => onToggleSave(paper.id)}
-                          >
-                            {isSaved ? '已藏' : '收藏'}
-                          </button>
-                        </div>
-                      </div>
-                    </article>
-                  );
-                })}
-              </div>
-
-              {mode === 'openalex' && remoteTotalPages > 1 && (
-                <nav className="pagination-bar" aria-label="分页">
-                  <button
-                    type="button"
-                    className="btn-secondary"
-                    disabled={remotePage <= 1}
-                    onClick={() => {
-                      setRemotePage((p) => Math.max(1, p - 1));
-                      window.scrollTo({ top: 0, behavior: 'smooth' });
-                    }}
-                  >
-                    ← 上一页
-                  </button>
-                  <span className="pagination-status">
-                    {remotePage} / {remoteTotalPages}
-                  </span>
-                  <button
-                    type="button"
-                    className="btn-secondary"
-                    disabled={remotePage >= remoteTotalPages}
-                    onClick={() => {
-                      setRemotePage((p) => Math.min(remoteTotalPages, p + 1));
-                      window.scrollTo({ top: 0, behavior: 'smooth' });
-                    }}
-                  >
-                    下一页 →
-                  </button>
-                </nav>
-              )}
-            </>
-          )}
-        </section>
-      </div>
+          </>
+        )}
+      </section>
     </main>
   );
 }
