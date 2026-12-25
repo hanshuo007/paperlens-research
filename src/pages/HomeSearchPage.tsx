@@ -94,7 +94,7 @@ export function HomeSearchPage({ onNavigate, onOpenMetrics }: HomeSearchPageProp
               className={`home-mode-tab ${mode === 'openalex' ? 'is-active' : ''}`}
               onClick={() => setMode('openalex')}
             >
-              全学科全网 (2.5亿+)
+              全学科免费库
             </button>
             <button
               type="button"
@@ -180,10 +180,9 @@ export function HomeSearchPage({ onNavigate, onOpenMetrics }: HomeSearchPageProp
               <button
                 type="button"
                 className="home-dropdown-foot"
-                style={{ width: '100%', border: 'none', cursor: 'pointer' }}
                 onClick={() => onNavigate({ page: 'explore', query: query.trim(), mode: 'openalex' })}
               >
-                <span>在 2.5 亿+ 全学科免费文献中检索 “{query}”</span>
+                <span>在全学科免费文献库中检索 “{query}”</span>
               </button>
             </div>
           )}
@@ -229,9 +228,10 @@ export function HomeSearchPage({ onNavigate, onOpenMetrics }: HomeSearchPageProp
 
       <footer className="home-footer-links">
         <span>更新于 {CATALOG_STATS.asOf}</span>
-        <a href="https://openalex.org" target="_blank" rel="noreferrer">OpenAlex</a>
-        <a href="https://arxiv.org" target="_blank" rel="noreferrer">arXiv</a>
-        <button type="button" style={{ border: 'none', background: 'transparent', fontSize: 'inherit', color: 'inherit' }} onClick={onOpenMetrics}>
+        <a href="https://www.crossref.org" target="_blank" rel="noreferrer">Crossref</a>
+        <a href="https://doaj.org" target="_blank" rel="noreferrer">DOAJ</a>
+        <a href="https://europepmc.org" target="_blank" rel="noreferrer">Europe PMC</a>
+        <button type="button" className="home-footer-btn" onClick={onOpenMetrics}>
           指标说明
         </button>
       </footer>

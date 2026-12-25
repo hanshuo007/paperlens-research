@@ -29,34 +29,33 @@ export function CompareModal({ open, papers, onClose, onOpenPaper, onRemove }: C
         </div>
         <div className="modal-body">
           {papers.length === 0 ? (
-            <p style={{ color: 'var(--muted)', textAlign: 'center', padding: '32px 0' }}>
+            <p className="modal-empty-text">
               还没有选择对比论文。在探索列表或详情页点击“对比”按钮即可加入（最多 4 篇）。
             </p>
           ) : (
-            <div style={{ overflowX: 'auto' }}>
+            <div className="modal-scroll-wrap">
               <table className="compare-table">
                 <tbody>
                   <tr>
                     <th>论文标题</th>
                     {papers.map((p) => (
-                      <td key={p.id} style={{ minWidth: 190 }}>
-                        <div style={{ fontWeight: 700, marginBottom: 6 }}>
+                      <td key={p.id} className="compare-col-paper">
+                        <div className="compare-paper-title">
                           <a
-                            href={`#/paper/${p.id}`}
+                            href={`#/paper/${encodeURIComponent(p.id)}`}
+                            className="compare-paper-link"
                             onClick={(e) => {
                               e.preventDefault();
                               onClose();
                               onOpenPaper(p.id);
                             }}
-                            style={{ color: 'var(--brand)' }}
                           >
                             {p.title}
                           </a>
                         </div>
                         <button
                           type="button"
-                          className="btn-ghost"
-                          style={{ padding: '2px 6px', fontSize: '0.72rem' }}
+                          className="btn-ghost compare-remove-btn"
                           onClick={() => onRemove(p.id)}
                         >
                           移出对比
@@ -111,7 +110,7 @@ export function CompareModal({ open, papers, onClose, onOpenPaper, onRemove }: C
                   <tr>
                     <th>核心突破</th>
                     {papers.map((p) => (
-                      <td key={p.id} style={{ lineHeight: 1.55 }}>{p.paradigmShift.after}</td>
+                      <td key={p.id} className="compare-shift-cell">{p.paradigmShift.after}</td>
                     ))}
                   </tr>
                   <tr>

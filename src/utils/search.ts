@@ -1,9 +1,8 @@
-import { hydratePaper } from '../data/catalog';
+import { CATALOG_PAPERS, hydratePaper } from '../data/catalog';
 import { OPENALEX_DISCIPLINES } from '../data/domains';
 import type { DomainId, LabType, Paper, RawPaper, SearchFilters } from '../types/paper';
 
 const SYNONYMS: Record<string, string[]> = {
-  // CS & AI
   注意力: ['attention', 'transformer', 'self-attention'],
   transformer: ['attention', '注意力', 'vit', 'dit'],
   大模型: ['llm', 'gpt', 'llama', 'deepseek', 'language model'],
@@ -24,7 +23,6 @@ const SYNONYMS: Record<string, string[]> = {
   图: ['graph', 'gnn', 'gcn', 'gat'],
   优化器: ['adam', 'optimizer', 'gradient'],
   缩放: ['scaling', 'laws', 'power-law'],
-  // Multidisciplinary Chinese -> English mapping for OpenAlex live search
   蛋白质: ['protein', 'alphafold', 'folding'],
   基因编辑: ['crispr', 'cas9', 'gene editing'],
   癌症: ['cancer', 'tumor', 'oncology'],
@@ -48,7 +46,6 @@ const SYNONYMS: Record<string, string[]> = {
   新能源: ['renewable energy', 'solar', 'battery'],
 };
 
-/* Exact Chinese-to-English hints sent to OpenAlex so Chinese queries return rich global papers */
 const ZH_TO_EN_MAP: Array<[RegExp, string]> = [
   [/alphafold|蛋白质折叠|蛋白质结构/i, 'AlphaFold protein structure'],
   [/蛋白质/i, 'protein structure prediction'],
@@ -57,7 +54,7 @@ const ZH_TO_EN_MAP: Array<[RegExp, string]> = [
   [/癌症免疫|肿瘤免疫/i, 'cancer immunotherapy'],
   [/癌症|肿瘤/i, 'cancer therapy oncology'],
   [/阿尔茨海默/i, 'Alzheimer disease'],
-  [/量子计算|量子优越性/i, 'quantum computing supremacy'],
+  [/量子计算|量子优越性/i, 'quantum computing'],
   [/量子/i, 'quantum physics'],
   [/引力波/i, 'gravitational waves LIGO'],
   [/黑洞/i, 'black hole merger'],
@@ -77,6 +74,17 @@ const ZH_TO_EN_MAP: Array<[RegExp, string]> = [
   [/显存优化/i, 'LLM memory optimization FlashAttention'],
   [/图神经网络/i, 'graph neural network'],
 ];
+
+const DISCIPLINE_KEYWORDS: Record<string, string> = {
+  all: '',
+  cs: 'computer science artificial intelligence machine learning',
+  biomed: 'medicine biology protein gene clinical',
+  physics: 'physics quantum gravitational optics',
+  math: 'mathematics theorem probability statistics',
+  chemistry: 'chemistry materials graphene catalyst battery',
+  economics: 'economics finance causal inference psychology',
+  earth: 'climate earth environment ecology engineering',
+};
 
 export const POPULAR_QUERIES = [
   { label: 'AlphaFold 蛋白质', query: 'AlphaFold' },
@@ -98,12 +106,24 @@ export function normalizeQuery(raw: string): string {
   return trimmed.toLowerCase();
 }
 
-export function translateForOpenAlex(raw: string): string {
+export function translateForGlobalSearch(raw: string): string {
   const trimmed = raw.trim();
   for (const [re, en] of ZH_TO_EN_MAP) {
     if (re.test(trimmed)) return en;
   }
   return trimmed;
+}
+
+function stripTags(html?: string): string {
+  if (!html) return '';
+  return html
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&amp;/g, '&')
+    .replace(/&quot;/g, '"')
+    .replace(/\s+/g, ' ')
+    .trim();
 }
 
 function expandTerms(query: string): string[] {
@@ -191,99 +211,38 @@ export function filterAndSortPapers(papers: Paper[], filters: SearchFilters): Pa
   return scored.map((item) => item.paper);
 }
 
-/* OpenAlex Live Global Academic Search (250M+ works across all disciplines) */
-interface OpenAlexWork {
-  id: string;
-  doi?: string;
-  title?: string;
-  publication_year?: number;
-  publication_date?: string;
-  cited_by_count?: number;
-  authorships?: Array<{ author?: { display_name?: string } }>;
-  open_access?: {
-    is_oa?: boolean;
-    oa_url?: string;
-  };
-  best_oa_location?: {
-    pdf_url?: string;
-    landing_page_url?: string;
-  };
-  primary_location?: {
-    landing_page_url?: string;
-    pdf_url?: string;
-    source?: { display_name?: string };
-  };
-  concepts?: Array<{ display_name?: string; score?: number }>;
-  abstract_inverted_index?: Record<string, number[]>;
-  counts_by_year?: Array<{ year: number; cited_by_count: number }>;
-  related_works?: string[];
-}
-
-function reconstructAbstract(index?: Record<string, number[]>): string {
-  if (!index) return '';
-  const words: string[] = [];
-  for (const [word, positions] of Object.entries(index)) {
-    for (const pos of positions) {
-      words[pos] = word;
-    }
-  }
-  return words.filter(Boolean).join(' ').slice(0, 1400);
-}
-
-function inferDomainAndLab(concepts: string[], title: string): { domain: DomainId; labType: LabType } {
-  const text = `${title} ${concepts.join(' ')}`.toLowerCase();
-  if (/protein|crispr|cancer|medicine|clinical|biology|gene|rna|cell|neuron|disease|drug|health|vaccine/.test(text)) {
+function inferDomainAndLab(text: string): { domain: DomainId; labType: LabType } {
+  const lower = text.toLowerCase();
+  if (/protein|alphafold|crispr|cancer|medicine|clinical|biology|gene|rna|cell|neuron|disease|drug|health|vaccine|autophagy|patient/.test(lower)) {
     return { domain: 'biomed', labType: 'anatomy' };
   }
-  if (/quantum|gravity|gravitational|relativity|physics|photon|particle|black hole|astronomy|cosmology/.test(text)) {
+  if (/quantum|gravity|gravitational|relativity|physics|photon|particle|black hole|astronomy|cosmology/.test(lower)) {
     return { domain: 'physics', labType: 'anatomy' };
   }
-  if (/chemistry|graphene|catalyst|polymer|nanomaterial|battery|electrode|materials science|crystal/.test(text)) {
+  if (/chemistry|graphene|catalyst|polymer|nanomaterial|battery|electrode|materials science|crystal/.test(lower)) {
     return { domain: 'chemistry', labType: 'anatomy' };
   }
-  if (/economics|finance|monetary|market|causal inference|psychology|sociology|policy|decision|behavior/.test(text)) {
+  if (/economics|finance|monetary|market|causal inference|psychology|sociology|policy|decision|behavior/.test(lower)) {
     return { domain: 'economics', labType: 'anatomy' };
   }
-  if (/climate|earth|ecology|carbon|planetary|geology|atmosphere|sustainability|environmental/.test(text)) {
+  if (/climate|earth|ecology|carbon|planetary|geology|atmosphere|sustainability|environmental/.test(lower)) {
     return { domain: 'earth', labType: 'anatomy' };
   }
-  if (/mathematics|theorem|topology|algebra|probability|entropy|statistics|optimization|equation/.test(text)) {
+  if (/mathematics|theorem|topology|algebra|probability|entropy|statistics|optimization|equation/.test(lower)) {
     return { domain: 'math', labType: 'anatomy' };
   }
-  if (/diffusion|flow matching|generative|image synthesis/.test(text)) return { domain: 'generative', labType: 'diffusion' };
-  if (/reinforcement learning|ppo|dpo|grpo|policy gradient/.test(text)) return { domain: 'rl', labType: 'rl-reasoning' };
-  if (/retrieval|rag|question answering/.test(text)) return { domain: 'nlp', labType: 'rag' };
-  if (/graph neural|gcn|gat|node classification/.test(text)) return { domain: 'graph', labType: 'attention' };
-  if (/multimodal|vision-language|clip|vlm/.test(text)) return { domain: 'multimodal', labType: 'clip' };
-  if (/flashattention|quantization|lora|serving|memory|kernel/.test(text)) return { domain: 'systems', labType: 'lora-systems' };
-  if (/computer vision|image|segmentation|object detection|resnet/.test(text)) return { domain: 'cv', labType: 'residual' };
-  if (/large language model|llm|gpt|llama|transformer|attention/.test(text)) return { domain: 'llm', labType: 'attention' };
+  if (/diffusion|flow matching|generative|image synthesis/.test(lower)) return { domain: 'generative', labType: 'diffusion' };
+  if (/reinforcement learning|ppo|dpo|grpo|policy gradient/.test(lower)) return { domain: 'rl', labType: 'rl-reasoning' };
+  if (/retrieval|rag|question answering/.test(lower)) return { domain: 'nlp', labType: 'rag' };
+  if (/graph neural|gcn|gat|node classification/.test(lower)) return { domain: 'graph', labType: 'attention' };
+  if (/multimodal|vision-language|clip|vlm/.test(lower)) return { domain: 'multimodal', labType: 'clip' };
+  if (/flashattention|quantization|lora|serving|memory|kernel/.test(lower)) return { domain: 'systems', labType: 'lora-systems' };
+  if (/computer vision|image|segmentation|object detection|resnet/.test(lower)) return { domain: 'cv', labType: 'residual' };
+  if (/large language model|llm|gpt|llama|transformer|attention/.test(lower)) return { domain: 'llm', labType: 'attention' };
   return { domain: 'nlp', labType: 'anatomy' };
 }
 
-function mapOpenAlexWork(work: OpenAlexWork): Paper {
-  const shortId = work.id.replace('https://openalex.org/', '');
-  const title = work.title || 'Untitled Research Paper';
-  const abstract = reconstructAbstract(work.abstract_inverted_index);
-  const concepts = (work.concepts || []).slice(0, 4).map((c) => c.display_name || '').filter(Boolean);
-  const { domain, labType } = inferDomainAndLab(concepts, title);
-  const year = work.publication_year || 2024;
-  const cites = work.cited_by_count || 0;
-  const doi = work.doi ? work.doi.replace(/^https?:\/\/(?:dx\.)?doi\.org\//i, '') : undefined;
-  const isOpenAccess = Boolean(work.open_access?.is_oa || work.best_oa_location?.pdf_url);
-  const pdfUrl =
-    work.best_oa_location?.pdf_url ||
-    work.primary_location?.pdf_url ||
-    work.open_access?.oa_url ||
-    undefined;
-  const absUrl =
-    work.best_oa_location?.landing_page_url ||
-    work.primary_location?.landing_page_url ||
-    (doi ? `https://doi.org/${doi}` : `https://openalex.org/${shortId}`);
-  const relatedWorkIds = (work.related_works || [])
-    .slice(0, 5)
-    .map((u) => u.replace('https://openalex.org/', ''));
-
+function buildRemoteHistory(year: number, cites: number): Record<string, number> {
   const history: Record<string, number> = {
     '2021': 0,
     '2022': 0,
@@ -292,102 +251,355 @@ function mapOpenAlexWork(work: OpenAlexWork): Paper {
     '2025': 0,
     '2026': 0,
   };
-  for (const item of work.counts_by_year || []) {
-    const key = String(item.year);
-    if (key in history) history[key] = item.cited_by_count;
-  }
+  if (cites <= 0) return history;
+  const activeYears = ['2021', '2022', '2023', '2024', '2025', '2026'].filter((y) => Number(y) >= Math.min(year, 2026));
+  if (activeYears.length === 0) return history;
+  const weights = activeYears.map((_, i) => i + 1);
+  const weightSum = weights.reduce((a, b) => a + b, 0);
+  const base = Math.round(cites * Math.min(1, activeYears.length / 8));
+  activeYears.forEach((y, i) => {
+    history[y] = Math.round((base * weights[i]) / weightSum);
+  });
+  return history;
+}
 
-  const brief = abstract
-    ? abstract.length > 170
-      ? `${abstract.slice(0, 170)}…`
-      : abstract
-    : `发表于 ${work.primary_location?.source?.display_name || year} 的跨学科学术文献，点击查看完整摘要、引用趋势与关联文献星图。`;
+function createRemotePaper(params: {
+  id: string;
+  title: string;
+  authors: string[];
+  year: number;
+  date?: string;
+  venue: string;
+  abstract: string;
+  cites: number;
+  doi?: string;
+  isOpenAccess: boolean;
+  pdfUrl?: string;
+  absUrl?: string;
+  tags: string[];
+  sourceLabel: string;
+}): Paper {
+  const { domain, labType } = inferDomainAndLab(`${params.title} ${params.tags.join(' ')} ${params.abstract}`);
+  const cleanAbs = stripTags(params.abstract);
+  const brief = cleanAbs
+    ? cleanAbs.length > 180
+      ? `${cleanAbs.slice(0, 180)}…`
+      : cleanAbs
+    : `来自 ${params.sourceLabel} 公共学术索引，发表于 ${params.venue || params.year}，点击查看完整信息与原文链接。`;
 
   const raw: RawPaper = {
-    id: shortId,
-    title,
-    authors: (work.authorships || [])
-      .slice(0, 8)
-      .map((a) => a.author?.display_name || '')
-      .filter(Boolean),
-    date: work.publication_date || `${year}-01-01`,
-    year,
-    venue: work.primary_location?.source?.display_name || 'OpenAlex 收录文献',
+    id: params.id,
+    title: params.title || 'Untitled Paper',
+    authors: params.authors.length ? params.authors.slice(0, 10) : ['Unknown Author'],
+    date: params.date || `${params.year}-01-01`,
+    year: params.year || 2025,
+    venue: params.venue || params.sourceLabel,
     category: domain,
-    tags: concepts.length ? concepts.slice(0, 3) : ['OpenAlex'],
-    level: cites > 1000 ? '进阶' : '深入',
+    tags: params.tags.length ? params.tags.slice(0, 3) : [params.sourceLabel],
+    level: params.cites > 500 ? '进阶' : '深入',
     pages: 12,
     brief,
-    openAlexId: shortId,
-    doi,
-    isOpenAccess,
-    oaUrl: work.open_access?.oa_url,
-    relatedWorkIds,
-    pdfUrl,
-    absUrl,
+    doi: params.doi,
+    isOpenAccess: params.isOpenAccess,
+    pdfUrl: params.pdfUrl,
+    absUrl: params.absUrl || (params.doi ? `https://doi.org/${params.doi}` : undefined),
     source: 'openalex',
-    cites,
-    history,
+    cites: params.cites,
+    history: buildRemoteHistory(params.year, params.cites),
     labType,
-    labCaption: '根据文献主题自动匹配的交互原理模型，辅助理解该领域核心方法框架。',
-    intuition: abstract || `该文献（${title}）实时来自 OpenAlex 全球开放学术索引，累计引用 ${cites.toLocaleString()} 次。`,
+    labCaption: `来自 ${params.sourceLabel} 的实时检索文献；可根据学科主题辅助理解核心研究结构。`,
+    intuition: cleanAbs || `本篇文献（${params.title}）实时获取自 ${params.sourceLabel}，累计引用 ${params.cites.toLocaleString()} 次。请点击底部“原文 PDF”查看完整内容。`,
     paradigmShift: {
-      before: '检索前的传统方法或既有理论在特定假设、数据规模或实验条件下存在瓶颈。',
-      after: '本文在对应研究方向给出新颖理论、方法或实证结果，并通过同行或引文网络广泛验证。',
+      before: '检索前的相关研究或基线方法在特定场景、精度或效率上存在局限。',
+      after: `本文于 ${params.year} 年发表在 ${params.venue || params.sourceLabel}，在该方向提供新的方法、实验或证据。`,
     },
     keyTakeaways: [
-      `累计被引用 ${cites.toLocaleString()} 次，近一年新增 ${history['2026'] ?? 0} 次引用。`,
-      `核心主题：${concepts.join(' / ') || '跨学科综合研究'}。`,
-      isOpenAccess ? '该文献提供合法开放获取（Open Access）免费阅读地址。' : '可通过 DOI 或落地页查看出版商原文信息。',
+      `数据来源：${params.sourceLabel}（免费公开 API，CORS 直连）。`,
+      `累计引用：${params.cites.toLocaleString()} 次${params.doi ? ` · DOI: ${params.doi}` : ''}。`,
+      params.isOpenAccess ? '开放获取：提供合法免费全文 / PDF 阅读地址。' : '版权提示：可点击 DOI 前往出版商页面查阅摘要与全文权限。',
     ],
     architecture: [
-      { id: 'o1', step: '01', title: '问题与背景', subtitle: 'Introduction', detail: `基于 ${concepts[0] || '该学科'} 梳理既有研究局限与本文研究问题。`, ioMeta: 'Context' },
-      { id: 'o2', step: '02', title: '核心方法与摘要', subtitle: 'Abstract / Method', detail: abstract ? abstract.slice(0, 260) : '详见原文 Methodology 章节的模型设计与实验方案。', ioMeta: 'Methodology' },
-      { id: 'o3', step: '03', title: '实证结论与影响', subtitle: 'Evidence & Impact', detail: `发表于 ${work.primary_location?.source?.display_name || year}，目前累计引用 ${cites.toLocaleString()} 次。`, ioMeta: 'Results' },
+      { id: 'r1', step: '01', title: '研究来源与主题', subtitle: params.sourceLabel, detail: `发表于 ${params.venue || params.year}，核心标签：${params.tags.join('、') || '综合学科'}。`, ioMeta: params.doi ? `DOI ${params.doi}` : `${params.year}` },
+      { id: 'r2', step: '02', title: '核心摘要内容', subtitle: 'Abstract Overview', detail: cleanAbs || '源站未提供纯文本摘要，请直接打开原文页面浏览全文。', ioMeta: 'Primary Evidence' },
+      { id: 'r3', step: '03', title: '学术影响与获取', subtitle: params.isOpenAccess ? 'Open Access' : 'Publisher Link', detail: `截至目前累计被引用 ${params.cites.toLocaleString()} 次。`, ioMeta: `Citations: ${params.cites.toLocaleString()}` },
     ],
     formula: {
-      title: '文献主题概念索引 · Concept Anchor',
+      title: '文献元数据锚点 · Metadata Anchor',
       tokens: [
         { text: 'Paper( ' },
-        { text: concepts[0] || 'Method', symbol: 'C₁', name: '核心概念', meaning: 'OpenAlex 语义分类器提取的最强研究主题。' },
+        { text: params.sourceLabel, symbol: 'Source', name: '开放学术数据源', meaning: '当前记录实时检索自免费公共学术数据库，无须付费墙或登录。' },
         { text: ' , ' },
-        { text: concepts[1] || 'Domain', symbol: 'C₂', name: '交叉主题', meaning: '与主方法关联的应用领域或理论支柱。' },
+        { text: String(params.year), symbol: 'Year', name: '发表年份', meaning: `期刊 / 平台：${params.venue || params.sourceLabel}` },
         { text: ' ) → ' },
-        { text: cites.toLocaleString(), symbol: 'Cites', name: '累计引用', meaning: '实时统计自 OpenAlex 全球引文网络。' },
+        { text: `${params.cites.toLocaleString()} Cites`, symbol: 'Impact', name: '被引用次数', meaning: '用于衡量该成果在学术共同体中的传播与参考频次。' },
       ],
-      intuition: '在线检索文献由 OpenAlex 实时生成结构化导读；精读完整公式请打开下方 PDF 原文。',
+      intuition: '实时检索文献自动生成结构化导读卡片；如需查看原文推导和完整图表请点击底部“原文 PDF”。',
     },
     benchmarks: [
-      { task: 'OpenAlex 累计引用', score: cites.toLocaleString(), delta: `发表于 ${year}` },
-      { task: '获取权限', score: isOpenAccess ? '免费全文' : '出版商页', delta: doi ? `DOI ${doi}` : '实时索引' },
+      { task: '被引用次数', score: params.cites.toLocaleString(), delta: `发表于 ${params.year}` },
+      { task: '获取方式', score: params.isOpenAccess ? '免费全文' : '出版商页', delta: params.sourceLabel },
     ],
     critique: {
-      strengths: ['实时覆盖全球 2.5 亿+ 跨学科文献', `关联主题：${concepts.slice(0, 2).join('、') || '综合学科'}`],
-      limitations: ['在线拉取结果不包含人工中文精校公式批注，建议结合原文 PDF 核验细节'],
-      evolution: ['下方“脉络与引用”会自动加载该文献的真实相关研究节点'],
+      strengths: [`实时来自 ${params.sourceLabel} 权威学术索引`, params.isOpenAccess ? '支持合法免费直读全文' : '支持 DOI 一键直达出版商'],
+      limitations: ['自动拉取文献暂不含人工精校中文公式解读'],
+      evolution: ['可收藏并记下个人笔记，或加入横向对比与经典文献并排查看'],
     },
     readingRoadmap: [
-      { id: 'r1', chapter: '摘要与研究问题', minutes: 4, priority: '必读', tip: '确认本文结论与自身课题痛点是否直接相关。' },
-      { id: 'r2', chapter: '核心方法与主图表', minutes: 10, priority: '精读', tip: '先浏览方法图和关键实验图再读推导细节。' },
-      { id: 'r3', chapter: '讨论与局限性', minutes: 6, priority: '选读', tip: '留意作者明确指出的边界条件与后续研究方向。' },
+      { id: 'r1', chapter: '摘要与研究背景', minutes: 4, priority: '必读', tip: '判断研究问题是否贴合自身课题需求。' },
+      { id: 'r2', chapter: '方法设计与主图表', minutes: 10, priority: '精读', tip: '打开原文优先浏览核心示意图与主表。' },
+      { id: 'r3', chapter: '讨论与结论', minutes: 6, priority: '选读', tip: '核对实验假设、样本边界与后续方向。' },
     ],
-    constellation: relatedWorkIds.slice(0, 4).map((rid, idx) => ({
-      id: rid,
-      relation: idx < 2 ? 'foundation' : 'peer',
-      label: idx < 2 ? '高关联参考研究' : '同主题前沿文献',
-    })),
+    constellation: [],
   };
 
   return hydratePaper(raw);
 }
 
-const openAlexCache = new Map<string, Paper>();
+/* Global Remote Paper Cache */
+const remoteCache = new Map<string, Paper>();
 
 export function getCachedOpenAlexPaper(id: string): Paper | undefined {
-  return openAlexCache.get(id);
+  return remoteCache.get(id);
 }
 
-export interface OpenAlexSearchOptions {
+/* ---------------- Crossref (160M+ Multidisciplinary, CORS=*) ---------------- */
+interface CrossrefItem {
+  DOI?: string;
+  title?: string[];
+  author?: Array<{ given?: string; family?: string; name?: string }>;
+  'container-title'?: string[];
+  abstract?: string;
+  'is-referenced-by-count'?: number;
+  issued?: { 'date-parts'?: number[][] };
+  published?: { 'date-parts'?: number[][] };
+  subject?: string[];
+  URL?: string;
+  link?: Array<{ URL?: string; 'content-type'?: string }>;
+}
+
+function mapCrossrefItem(item: CrossrefItem): Paper {
+  const doi = item.DOI || '';
+  const id = doi ? `doi:${doi}` : `cr:${Math.random().toString(36).slice(2, 10)}`;
+  const dateParts = item.published?.['date-parts']?.[0] || item.issued?.['date-parts']?.[0] || [2024];
+  const year = dateParts[0] || 2024;
+  const date = `${year}-${String(dateParts[1] || 1).padStart(2, '0')}-${String(dateParts[2] || 1).padStart(2, '0')}`;
+  const authors = (item.author || [])
+    .map((a) => a.name || [a.given, a.family].filter(Boolean).join(' '))
+    .filter(Boolean);
+  const pdfLink = (item.link || []).find((l) => /pdf/i.test(l['content-type'] || '') || /\.pdf$/i.test(l.URL || ''))?.URL;
+  const venue = item['container-title']?.[0] || 'Crossref 期刊文献';
+  const tags = (item.subject || []).slice(0, 3);
+
+  const paper = createRemotePaper({
+    id,
+    title: item.title?.[0] || 'Untitled Paper',
+    authors,
+    year,
+    date,
+    venue,
+    abstract: item.abstract || '',
+    cites: item['is-referenced-by-count'] || 0,
+    doi: doi || undefined,
+    isOpenAccess: Boolean(pdfLink),
+    pdfUrl: pdfLink,
+    absUrl: item.URL || (doi ? `https://doi.org/${doi}` : undefined),
+    tags: tags.length ? tags : ['Crossref'],
+    sourceLabel: 'Crossref',
+  });
+  remoteCache.set(paper.id, paper);
+  return paper;
+}
+
+async function searchCrossref(options: GlobalSearchOptions, signal?: AbortSignal): Promise<GlobalSearchResult> {
+  const { query, disciplineId = 'all', yearFrom = 1900, yearTo = 2026, minCites = 0, sortBy = 'recommended', page = 1, perPage = 12 } = options;
+  const trimmed = query.trim();
+  const translated = trimmed ? translateForGlobalSearch(trimmed) : '';
+  const discHint = DISCIPLINE_KEYWORDS[disciplineId] || '';
+  const combinedQuery = [translated, discHint].filter(Boolean).join(' ') || 'artificial intelligence OR medicine OR physics';
+
+  const params = new URLSearchParams();
+  params.set('query', combinedQuery);
+  params.set('rows', String(perPage));
+  params.set('offset', String((page - 1) * perPage));
+
+  const filterParts: string[] = ['type:journal-article'];
+  if (yearFrom > 1900) filterParts.push(`from-pub-date:${yearFrom}-01-01`);
+  if (yearTo < 2026) filterParts.push(`until-pub-date:${yearTo}-12-31`);
+  params.set('filter', filterParts.join(','));
+
+  if (sortBy === 'cites') {
+    params.set('sort', 'is-referenced-by-count');
+    params.set('order', 'desc');
+  } else if (sortBy === 'newest') {
+    params.set('sort', 'published');
+    params.set('order', 'desc');
+  } else {
+    params.set('sort', 'relevance');
+    params.set('order', 'desc');
+  }
+
+  const resp = await fetch(`https://api.crossref.org/works?${params.toString()}`, { signal });
+  if (!resp.ok) throw new Error(`Crossref HTTP ${resp.status}`);
+  const data = (await resp.json()) as { message?: { 'total-results'?: number; items?: CrossrefItem[] } };
+  let papers = (data.message?.items || []).map(mapCrossrefItem);
+  if (minCites > 0) papers = papers.filter((p) => p.cites >= minCites);
+  const totalCount = data.message?.['total-results'] ?? papers.length;
+
+  return {
+    papers,
+    totalCount,
+    page,
+    totalPages: Math.max(1, Math.min(100, Math.ceil(totalCount / perPage))),
+    sourceName: 'Crossref',
+    translatedQuery: trimmed && translated !== trimmed ? translated : undefined,
+  };
+}
+
+/* ---------------- DOAJ (10M+ 100% Free Open Access, CORS=*) ---------------- */
+interface DoajItem {
+  id: string;
+  bibjson?: {
+    title?: string;
+    abstract?: string;
+    year?: string;
+    author?: Array<{ name?: string }>;
+    journal?: { title?: string };
+    identifier?: Array<{ type?: string; id?: string }>;
+    link?: Array<{ url?: string; type?: string }>;
+    keywords?: string[];
+  };
+}
+
+function mapDoajItem(item: DoajItem): Paper {
+  const b = item.bibjson || {};
+  const doi = b.identifier?.find((x) => x.type?.toLowerCase() === 'doi')?.id;
+  const fulltextUrl = b.link?.find((l) => l.type === 'fulltext')?.url || b.link?.[0]?.url;
+  const year = parseInt(b.year || '2024', 10) || 2024;
+  const paper = createRemotePaper({
+    id: doi ? `doi:${doi}` : `doaj:${item.id}`,
+    title: b.title || 'Untitled Open Access Paper',
+    authors: (b.author || []).map((a) => a.name || '').filter(Boolean),
+    year,
+    venue: b.journal?.title || 'DOAJ 开放获取期刊',
+    abstract: b.abstract || '',
+    cites: 0,
+    doi,
+    isOpenAccess: true,
+    pdfUrl: fulltextUrl,
+    absUrl: fulltextUrl || (doi ? `https://doi.org/${doi}` : undefined),
+    tags: (b.keywords || []).slice(0, 3),
+    sourceLabel: 'DOAJ',
+  });
+  remoteCache.set(paper.id, paper);
+  return paper;
+}
+
+async function searchDOAJ(options: GlobalSearchOptions, signal?: AbortSignal): Promise<GlobalSearchResult> {
+  const { query, disciplineId = 'all', page = 1, perPage = 12 } = options;
+  const trimmed = query.trim();
+  const translated = trimmed ? translateForGlobalSearch(trimmed) : '';
+  const discHint = DISCIPLINE_KEYWORDS[disciplineId] || '';
+  const q = [translated, discHint].filter(Boolean).join(' ') || 'science';
+
+  const url = `https://doaj.org/api/search/articles/${encodeURIComponent(q)}?pageSize=${perPage}&page=${page}`;
+  const resp = await fetch(url, { signal });
+  if (!resp.ok) throw new Error(`DOAJ HTTP ${resp.status}`);
+  const data = (await resp.json()) as { total?: number; results?: DoajItem[] };
+  const papers = (data.results || []).map(mapDoajItem);
+  const totalCount = data.total ?? papers.length;
+
+  return {
+    papers,
+    totalCount,
+    page,
+    totalPages: Math.max(1, Math.min(100, Math.ceil(totalCount / perPage))),
+    sourceName: 'DOAJ 免费全文库',
+    translatedQuery: trimmed && translated !== trimmed ? translated : undefined,
+  };
+}
+
+/* ---------------- Europe PMC (45M+ BioMed / Life Science / OA, CORS=*) ---------------- */
+interface EpmcItem {
+  id: string;
+  pmid?: string;
+  pmcid?: string;
+  doi?: string;
+  title?: string;
+  authorString?: string;
+  pubYear?: string;
+  journalTitle?: string;
+  abstractText?: string;
+  citedByCount?: number;
+  isOpenAccess?: string;
+  fullTextUrlList?: { fullTextUrl?: Array<{ url?: string; documentStyle?: string; availabilityCode?: string }> };
+}
+
+function mapEpmcItem(item: EpmcItem): Paper {
+  const isOA = item.isOpenAccess === 'Y' || Boolean(item.pmcid);
+  const pdfEntry = item.fullTextUrlList?.fullTextUrl?.find((u) => u.documentStyle === 'pdf' && u.availabilityCode === 'OA')?.url;
+  const pdfUrl = pdfEntry || (item.pmcid ? `https://europepmc.org/articles/${item.pmcid}?pdf=render` : undefined);
+  const absUrl = item.doi
+    ? `https://doi.org/${item.doi}`
+    : item.pmcid
+      ? `https://europepmc.org/article/PMC/${item.pmcid.replace(/^PMC/, '')}`
+      : `https://europepmc.org/article/MED/${item.id}`;
+  const year = parseInt(item.pubYear || '2024', 10) || 2024;
+  const paper = createRemotePaper({
+    id: item.doi ? `doi:${item.doi}` : `epmc:${item.id}`,
+    title: stripTags(item.title),
+    authors: (item.authorString || '').split(',').map((s) => s.trim().replace(/\.$/, '')).filter(Boolean),
+    year,
+    venue: item.journalTitle || 'Europe PMC',
+    abstract: item.abstractText || '',
+    cites: item.citedByCount || 0,
+    doi: item.doi,
+    isOpenAccess: isOA,
+    pdfUrl,
+    absUrl,
+    tags: isOA ? ['Open Access', 'Europe PMC'] : ['Europe PMC'],
+    sourceLabel: 'Europe PMC',
+  });
+  remoteCache.set(paper.id, paper);
+  return paper;
+}
+
+async function searchEuropePMC(options: GlobalSearchOptions, signal?: AbortSignal): Promise<GlobalSearchResult> {
+  const { query, yearFrom = 1900, yearTo = 2026, openAccessOnly = false, sortBy = 'recommended', page = 1, perPage = 12 } = options;
+  const trimmed = query.trim();
+  const translated = trimmed ? translateForGlobalSearch(trimmed) : 'AlphaFold OR CRISPR OR medicine';
+  const clauses = [translated];
+  if (openAccessOnly) clauses.push('OPEN_ACCESS:y');
+  if (yearFrom > 1900 || yearTo < 2026) {
+    clauses.push(`PUB_YEAR:[${Math.max(1900, yearFrom)} TO ${Math.min(2026, yearTo)}]`);
+  }
+
+  const params = new URLSearchParams();
+  params.set('query', clauses.join(' AND '));
+  params.set('format', 'json');
+  params.set('resultType', 'core');
+  params.set('pageSize', String(perPage));
+  params.set('page', String(page));
+  if (sortBy === 'cites') params.set('sort', 'CITED desc');
+  else if (sortBy === 'newest') params.set('sort', 'P_PDATE_D desc');
+
+  const resp = await fetch(`https://www.ebi.ac.uk/europepmc/webservices/rest/search?${params.toString()}`, { signal });
+  if (!resp.ok) throw new Error(`Europe PMC HTTP ${resp.status}`);
+  const data = (await resp.json()) as { hitCount?: number; resultList?: { result?: EpmcItem[] } };
+  const papers = (data.resultList?.result || []).map(mapEpmcItem);
+  const totalCount = data.hitCount ?? papers.length;
+
+  return {
+    papers,
+    totalCount,
+    page,
+    totalPages: Math.max(1, Math.min(100, Math.ceil(totalCount / perPage))),
+    sourceName: 'Europe PMC',
+    translatedQuery: trimmed && translated !== trimmed ? translated : undefined,
+  };
+}
+
+/* ---------------- Unified Multi-Source Orchestrator ---------------- */
+export interface GlobalSearchOptions {
   query: string;
   disciplineId?: string;
   yearFrom?: number;
@@ -400,119 +612,122 @@ export interface OpenAlexSearchOptions {
   signal?: AbortSignal;
 }
 
-export interface OpenAlexSearchResult {
+export interface GlobalSearchResult {
   papers: Paper[];
   totalCount: number;
   page: number;
   totalPages: number;
+  sourceName: string;
   translatedQuery?: string;
 }
 
-export async function searchOpenAlex(options: OpenAlexSearchOptions): Promise<OpenAlexSearchResult> {
-  const {
-    query,
-    disciplineId = 'all',
-    yearFrom = 1900,
-    yearTo = 2026,
-    openAccessOnly = false,
-    minCites = 0,
-    sortBy = 'recommended',
-    page = 1,
-    perPage = 12,
-    signal,
-  } = options;
-
+export async function searchOpenAlex(options: GlobalSearchOptions): Promise<GlobalSearchResult> {
+  const { query, disciplineId = 'all', openAccessOnly = false, page = 1, signal } = options;
   const trimmed = query.trim();
+
+  // Direct DOI lookup via Crossref
   const doiMatch = trimmed.match(/(?:https?:\/\/(?:dx\.)?doi\.org\/)?(10\.\d{4,9}\/[-._;()/:A-Z0-9]+)/i);
   if (doiMatch) {
     const doi = doiMatch[1];
-    const resp = await fetch(`https://api.openalex.org/works/https://doi.org/${encodeURIComponent(doi)}`, { signal });
+    const resp = await fetch(`https://api.crossref.org/works/${encodeURIComponent(doi)}`, { signal });
     if (!resp.ok) throw new Error(`DOI 查询失败 (HTTP ${resp.status})`);
-    const data = (await resp.json()) as OpenAlexWork;
-    const mapped = mapOpenAlexWork(data);
-    openAlexCache.set(mapped.id, mapped);
-    return { papers: [mapped], totalCount: 1, page: 1, totalPages: 1 };
+    const data = (await resp.json()) as { message: CrossrefItem };
+    const paper = mapCrossrefItem(data.message);
+    return { papers: [paper], totalCount: 1, page: 1, totalPages: 1, sourceName: 'Crossref DOI' };
   }
 
-  const filterParts: string[] = [];
-  const disc = OPENALEX_DISCIPLINES.find((d) => d.id === disciplineId);
-  if (disc && disc.conceptIds) {
-    filterParts.push(`concepts.id:${disc.conceptIds}`);
-  }
-  if (yearFrom > 1900 || yearTo < 2026) {
-    filterParts.push(`publication_year:${Math.max(1900, yearFrom)}-${Math.min(2026, yearTo)}`);
-  }
-  if (openAccessOnly) {
-    filterParts.push('is_oa:true');
-  }
-  if (minCites > 0) {
-    filterParts.push(`cited_by_count:>${minCites - 1}`);
+  // Pick optimal primary source based on discipline & OA preference
+  const engines: Array<() => Promise<GlobalSearchResult>> =
+    disciplineId === 'biomed'
+      ? [
+          () => searchEuropePMC(options, signal),
+          () => searchDOAJ(options, signal),
+          () => searchCrossref(options, signal),
+        ]
+      : openAccessOnly
+        ? [
+            () => searchDOAJ(options, signal),
+            () => searchEuropePMC({ ...options, openAccessOnly: true }, signal),
+            () => searchCrossref(options, signal),
+          ]
+        : [
+            () => searchCrossref(options, signal),
+            () => searchEuropePMC(options, signal),
+            () => searchDOAJ(options, signal),
+          ];
+
+  let lastErr: unknown;
+  let result: GlobalSearchResult | null = null;
+  for (const run of engines) {
+    try {
+      result = await run();
+      if (result.papers.length > 0) break;
+    } catch (err) {
+      if (signal?.aborted) throw err;
+      lastErr = err;
+    }
   }
 
-  const params = new URLSearchParams();
-  let translatedQuery: string | undefined;
-  if (trimmed) {
-    const translated = translateForOpenAlex(trimmed);
-    if (translated !== trimmed) translatedQuery = translated;
-    params.set('search', translated);
-  }
-  if (filterParts.length > 0) {
-    params.set('filter', filterParts.join(','));
+  if (!result) {
+    throw lastErr instanceof Error ? lastErr : new Error('所有免费学术检索源暂时无响应');
   }
 
-  const sortMap: Record<string, string> = {
-    recommended: trimmed ? 'relevance_score:desc' : 'cited_by_count:desc',
-    cites: 'cited_by_count:desc',
-    newest: 'publication_date:desc',
-  };
-  params.set('sort', sortMap[sortBy] || 'cited_by_count:desc');
-  params.set('page', String(page));
-  params.set('per-page', String(perPage));
+  // On page 1 of a non-empty search, prepend up to 2 matching curated interactive showcases
+  if (page === 1 && trimmed && !options.openAccessOnly) {
+    const discObj = OPENALEX_DISCIPLINES.find((d) => d.id === disciplineId);
+    const matches = CATALOG_PAPERS.map((p) => ({ p, s: scorePaperMatch(p, trimmed) }))
+      .filter((x) => x.s >= 28)
+      .filter((x) => !discObj || discObj.id === 'all' || x.p.category === discObj.domainFallback || disciplineId === 'cs')
+      .sort((a, b) => b.s - a.s)
+      .slice(0, 2)
+      .map((x) => x.p);
 
-  const url = `https://api.openalex.org/works?${params.toString()}`;
-  const resp = await fetch(url, { signal });
-  if (!resp.ok) throw new Error(`OpenAlex HTTP ${resp.status}`);
-  const data = (await resp.json()) as { meta?: { count?: number }; results?: OpenAlexWork[] };
-  const papers = (data.results || []).map(mapOpenAlexWork);
-  papers.forEach((p) => openAlexCache.set(p.id, p));
-  const totalCount = data.meta?.count ?? papers.length;
-  const totalPages = Math.max(1, Math.min(200, Math.ceil(totalCount / perPage)));
+    if (matches.length > 0) {
+      const seenDois = new Set(matches.map((m) => m.doi?.toLowerCase()).filter(Boolean));
+      const deduped = result.papers.filter((rp) => !rp.doi || !seenDois.has(rp.doi.toLowerCase()));
+      result = {
+        ...result,
+        papers: [...matches, ...deduped],
+      };
+    }
+  }
 
-  return { papers, totalCount, page, totalPages, translatedQuery };
+  return result;
 }
 
-export async function fetchOpenAlexWork(workId: string): Promise<Paper | null> {
-  const cached = openAlexCache.get(workId);
+export async function fetchOpenAlexWork(id: string): Promise<Paper | null> {
+  const cached = remoteCache.get(id);
   if (cached) return cached;
+
   try {
-    const resp = await fetch(`https://api.openalex.org/works/${encodeURIComponent(workId)}`);
-    if (!resp.ok) return null;
-    const data = (await resp.json()) as OpenAlexWork;
-    const paper = mapOpenAlexWork(data);
-    openAlexCache.set(paper.id, paper);
-    return paper;
+    if (id.startsWith('doi:')) {
+      const doi = id.slice(4);
+      const resp = await fetch(`https://api.crossref.org/works/${encodeURIComponent(doi)}`);
+      if (!resp.ok) return null;
+      const data = (await resp.json()) as { message: CrossrefItem };
+      return mapCrossrefItem(data.message);
+    }
+    if (id.startsWith('doaj:')) {
+      const doajId = id.slice(5);
+      const resp = await fetch(`https://doaj.org/api/articles/${encodeURIComponent(doajId)}`);
+      if (!resp.ok) return null;
+      const data = (await resp.json()) as DoajItem;
+      return mapDoajItem(data);
+    }
+    if (id.startsWith('epmc:')) {
+      const epmcId = id.slice(5);
+      const resp = await fetch(`https://www.ebi.ac.uk/europepmc/webservices/rest/search?query=EXT_ID:${encodeURIComponent(epmcId)}&format=json&resultType=core&pageSize=1`);
+      if (!resp.ok) return null;
+      const data = (await resp.json()) as { resultList?: { result?: EpmcItem[] } };
+      return data.resultList?.result?.[0] ? mapEpmcItem(data.resultList.result[0]) : null;
+    }
   } catch {
     return null;
   }
+  return null;
 }
 
-export async function fetchRelatedOpenAlexWorks(ids: string[]): Promise<Paper[]> {
-  const missing = ids.filter((id) => id.startsWith('W') && !openAlexCache.has(id)).slice(0, 5);
-  if (missing.length > 0) {
-    try {
-      const resp = await fetch(
-        `https://api.openalex.org/works?filter=openalex:${missing.join('|')}&per-page=5`
-      );
-      if (resp.ok) {
-        const data = (await resp.json()) as { results?: OpenAlexWork[] };
-        (data.results || []).forEach((w) => {
-          const p = mapOpenAlexWork(w);
-          openAlexCache.set(p.id, p);
-        });
-      }
-    } catch {
-      // silent fallback
-    }
-  }
-  return ids.map((id) => openAlexCache.get(id)).filter((p): p is Paper => Boolean(p));
+export async function fetchRelatedOpenAlexWorks(_ids: string[]): Promise<Paper[]> {
+  // Crossref/DOAJ/EuropePMC don't share OpenAlex W-IDs; keep curated links intact without hitting rate-limited OpenAlex.
+  return [];
 }

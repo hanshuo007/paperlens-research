@@ -134,6 +134,13 @@
   max-width: calc(100vw - var(--space-6));
 }
 
+.compare-bar-label {
+  font-size: var(--text-sm);
+  font-weight: 700;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
 .compare-bar-chips {
   display: flex;
   align-items: center;
@@ -155,6 +162,12 @@
   white-space: nowrap;
 }
 
+.compare-chip-text {
+  max-width: 112px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .compare-chip button {
   border: none;
   background: transparent;
@@ -164,6 +177,17 @@
   place-items: center;
   font-size: var(--text-base);
   line-height: 1;
+}
+
+.compare-clear-btn {
+  font-size: var(--text-xs);
+}
+
+.compare-submit-btn {
+  min-height: var(--control-sm);
+  padding: 0 var(--space-4);
+  font-size: var(--text-sm);
+  border-radius: var(--radius-pill);
 }
 
 /* Modals */
@@ -215,6 +239,35 @@
 .modal-body {
   padding: var(--space-5) var(--space-6);
   overflow-y: auto;
+  font-size: var(--text-base);
+  line-height: var(--lh-relaxed);
+  color: var(--ink-secondary);
+}
+
+.modal-body p {
+  margin: 0 0 var(--space-3);
+}
+
+.modal-body h4 {
+  margin: var(--space-5) 0 var(--space-2);
+  color: var(--ink);
+  font-size: var(--text-base);
+}
+
+.modal-empty-text {
+  color: var(--muted);
+  text-align: center;
+  padding: var(--space-8) 0;
+}
+
+.modal-scroll-wrap {
+  overflow-x: auto;
+}
+
+.modal-note-text {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--muted);
 }
 
 .compare-table {
@@ -237,6 +290,28 @@
   color: var(--muted);
   font-weight: 600;
   background: var(--surface-soft);
+}
+
+.compare-col-paper {
+  min-width: 184px;
+}
+
+.compare-paper-title {
+  font-weight: 700;
+  margin-bottom: var(--space-15);
+}
+
+.compare-paper-link {
+  color: var(--brand);
+}
+
+.compare-remove-btn {
+  padding: var(--space-05) var(--space-15);
+  font-size: var(--text-xs);
+}
+
+.compare-shift-cell {
+  line-height: var(--lh-base);
 }
 
 .compare-table td.is-best {

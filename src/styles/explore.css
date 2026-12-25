@@ -543,6 +543,11 @@
   gap: var(--space-3);
 }
 
+.empty-state-title {
+  font-weight: 600;
+  color: var(--ink);
+}
+
 @media (max-width: 1023px) {
   .papers-grid {
     grid-template-columns: 1fr;

@@ -55,6 +55,7 @@ export function ExplorePage({
   const [remoteTotal, setRemoteTotal] = useState(0);
   const [remotePage, setRemotePage] = useState(1);
   const [remoteTotalPages, setRemoteTotalPages] = useState(1);
+  const [remoteSourceName, setRemoteSourceName] = useState('Crossref');
   const [translatedQuery, setTranslatedQuery] = useState<string | undefined>(undefined);
   const [loadingRemote, setLoadingRemote] = useState(false);
   const [remoteError, setRemoteError] = useState<string | null>(null);
@@ -100,6 +101,7 @@ export function ExplorePage({
         setRemotePapers(res.papers);
         setRemoteTotal(res.totalCount);
         setRemoteTotalPages(res.totalPages);
+        setRemoteSourceName(res.sourceName);
         setTranslatedQuery(res.translatedQuery);
         setLoadingRemote(false);
       })
@@ -236,8 +238,8 @@ export function ExplorePage({
           <span>
             {mode === 'openalex'
               ? translatedQuery
-                ? `已自动映射英文检索词：${translatedQuery}`
-                : '数据源：OpenAlex 免费开放索引 (2.5亿+)'
+                ? `数据源：${remoteSourceName} · 自动映射词：${translatedQuery}`
+                : `数据源：${remoteSourceName}（自动容灾 Crossref · DOAJ · Europe PMC）`
               : `精选跨学科精读 ${CATALOG_PAPERS.length} 篇`}
           </span>
         </div>
@@ -460,7 +462,7 @@ export function ExplorePage({
           {loadingRemote ? (
             <div className="empty-state">
               <Loader2 size={24} color="var(--brand)" className="spin" />
-              <div style={{ fontWeight: 600 }}>正在检索 OpenAlex 全球学术库…</div>
+              <div className="empty-state-title">正在检索免费学术文献库…</div>
             </div>
           ) : remoteError ? (
             <div className="empty-state">
