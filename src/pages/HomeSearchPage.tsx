@@ -1,5 +1,4 @@
-import { Search, X } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { CATALOG_PAPERS, CATALOG_STATS, FEATURED_SHOWCASE_IDS, getPaperById } from '../data/catalog';
 import { DOMAINS } from '../data/domains';
 import type { RouteState } from '../types/paper';
@@ -55,10 +54,9 @@ export function HomeSearchPage({ onNavigate, onOpenMetrics }: HomeSearchPageProp
 
   const featuredPapers = FEATURED_SHOWCASE_IDS.map((id) => getPaperById(id)).filter(Boolean);
 
-  const handleSubmit = (e?: React.FormEvent, overrideQuery?: string) => {
+  const handleSubmit = (e?: React.FormEvent) => {
     e?.preventDefault();
-    const q = (overrideQuery ?? query).trim();
-    onNavigate({ page: 'explore', query: q, mode });
+    onNavigate({ page: 'explore', query: query.trim(), mode });
   };
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
@@ -76,137 +74,160 @@ export function HomeSearchPage({ onNavigate, onOpenMetrics }: HomeSearchPageProp
 
   return (
     <main className="home-portal">
-      <div className="home-stage anim-enter">
-        <h1 className="home-title">
-          探索，<span className="home-title-serif">Read Differently</span>
-        </h1>
+      {/* Asymmetric 12-Col Archival Reading Room */}
+      <div className="home-editorial-grid anim-enter">
+        <aside className="home-marginalia" aria-label="刊物信息">
+          <div className="home-marginalia-accent">VOL. II · ARCHIVE</div>
+          <div>CROSSREF · DOAJ · PMC</div>
+          <div>{CATALOG_STATS.asOf}</div>
+          <p className="home-marginalia-note">
+            为研究者打造的静谧学术检索室。每篇文献均配备可拖拽交互星图与结构化精读图版。
+          </p>
+        </aside>
 
-        <p className="home-subtitle">
-          覆盖计算机、生物医学、物理、数学、化学与经济等全学科免费论文，支持关键词、DOI 与 arXiv ID。
-        </p>
+        <div className="home-stage">
+          <h1 className="home-title">
+            在浩瀚文献中，
+            <br />
+            寻见<span className="home-title-italic">改变范式的思想</span>
+            <span className="home-title-dot">。</span>
+          </h1>
 
-        <div className="home-search-wrap" ref={wrapRef}>
-          <div className="home-mode-tabs" role="tablist" aria-label="检索范围">
-            <button
-              type="button"
-              role="tab"
-              aria-selected={mode === 'openalex'}
-              className={`home-mode-tab ${mode === 'openalex' ? 'is-active' : ''}`}
-              onClick={() => setMode('openalex')}
-            >
-              全学科免费库
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={mode === 'local'}
-              className={`home-mode-tab ${mode === 'local' ? 'is-active' : ''}`}
-              onClick={() => setMode('local')}
-            >
-              精选精读 ({CATALOG_STATS.count})
-            </button>
-          </div>
+          <p className="home-subtitle">
+            直连全学科免费学术索引，支持中英文关键词、DOI 与 arXiv ID；点进任意文献即可在星状关联图谱中穿梭探索。
+          </p>
 
-          <form className="home-search-box" role="search" onSubmit={handleSubmit}>
-            <Search size={18} className="home-search-icon" />
-            <input
-              ref={inputRef}
-              type="search"
-              className="home-search-input"
-              placeholder={
-                mode === 'openalex'
-                  ? '输入中英文关键词、DOI 或 arXiv ID'
-                  : '搜索精选库标题、作者或关键词'
-              }
-              value={query}
-              onFocus={() => setFocused(true)}
-              onChange={(e) => {
-                setQuery(e.target.value);
-                setFocused(true);
-              }}
-              onKeyDown={handleKeyDown}
-              aria-label="搜索学术论文"
-            />
-            <div className="home-search-actions">
-              {query ? (
-                <button
-                  type="button"
-                  className="home-clear-btn"
-                  onClick={() => {
-                    setQuery('');
-                    inputRef.current?.focus();
-                  }}
-                  aria-label="清空搜索"
-                >
-                  <X size={14} />
-                </button>
-              ) : (
-                <kbd className="kbd" title="按 / 键快速聚焦">/</kbd>
-              )}
-              <button type="submit" className="home-submit-btn">
-                检索
-              </button>
-            </div>
-          </form>
-
-          {focused && query.trim() && (
-            <div className="home-dropdown" role="listbox" aria-label="即时论文建议">
-              {suggestions.length > 0 && (
-                <>
-                  <div className="home-dropdown-head">
-                    <span>直达精选导读</span>
-                    <span>Enter 全网检索</span>
-                  </div>
-                  {suggestions.map((p, idx) => (
-                    <button
-                      key={p.id}
-                      type="button"
-                      className={`home-dropdown-item ${idx === selectedIdx ? 'is-selected' : ''}`}
-                      onMouseEnter={() => setSelectedIdx(idx)}
-                      onClick={() => onNavigate({ page: 'paper', id: p.id })}
-                    >
-                      <div className="home-dropdown-main">
-                        <div className="home-dropdown-title">{p.title}</div>
-                        <div className="home-dropdown-meta">
-                          <span style={{ color: 'var(--brand)', fontWeight: 600 }}>{DOMAINS[p.category].label}</span>
-                          <span>{p.venue}</span>
-                          <span>引用 {p.cites.toLocaleString()}</span>
-                        </div>
-                      </div>
-                    </button>
-                  ))}
-                </>
-              )}
+          <div className="home-search-wrap" ref={wrapRef}>
+            <div className="home-mode-tabs" role="tablist" aria-label="检索范围">
               <button
                 type="button"
-                className="home-dropdown-foot"
-                onClick={() => onNavigate({ page: 'explore', query: query.trim(), mode: 'openalex' })}
+                role="tab"
+                aria-selected={mode === 'openalex'}
+                className={`home-mode-tab ${mode === 'openalex' ? 'is-active' : ''}`}
+                onClick={() => setMode('openalex')}
               >
-                <span>在全学科免费文献库中检索 “{query}”</span>
+                全学科免费文献
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={mode === 'local'}
+                className={`home-mode-tab ${mode === 'local' ? 'is-active' : ''}`}
+                onClick={() => setMode('local')}
+              >
+                深度交互典藏 ({CATALOG_STATS.count})
               </button>
             </div>
-          )}
-        </div>
 
-        <div className="home-chips">
-          <span className="home-chips-label">热门</span>
-          {POPULAR_QUERIES.map((item) => (
-            <button
-              key={item.label}
-              type="button"
-              className="home-chip"
-              onClick={() => onNavigate({ page: 'explore', query: item.query, mode: 'openalex' })}
-            >
-              {item.label}
-            </button>
-          ))}
+            <form className="home-search-box" role="search" onSubmit={handleSubmit}>
+              <input
+                ref={inputRef}
+                type="search"
+                className="home-search-input"
+                placeholder={
+                  mode === 'openalex'
+                    ? '输入课题、作者、DOI 或 arXiv 编号…'
+                    : '检索典藏库论文标题、作者或核心概念…'
+                }
+                value={query}
+                onFocus={() => setFocused(true)}
+                onChange={(e) => {
+                  setQuery(e.target.value);
+                  setFocused(true);
+                }}
+                onKeyDown={handleKeyDown}
+                aria-label="搜索学术论文"
+              />
+              <div className="home-search-actions">
+                {query ? (
+                  <button
+                    type="button"
+                    className="home-clear-btn"
+                    onClick={() => {
+                      setQuery('');
+                      inputRef.current?.focus();
+                    }}
+                    aria-label="清空"
+                  >
+                    ×
+                  </button>
+                ) : (
+                  <kbd className="kbd" title="按 / 键聚焦">/</kbd>
+                )}
+                <button type="submit" className="home-submit-btn">
+                  检索 ↵
+                </button>
+              </div>
+            </form>
+
+            {focused && query.trim() && (
+              <div className="home-dropdown" role="listbox" aria-label="即时文献索引">
+                {suggestions.length > 0 && (
+                  <>
+                    <div className="home-dropdown-head">
+                      <span>CURATED FOLIOS · 典藏直达</span>
+                      <span>ENTER 全网检索</span>
+                    </div>
+                    {suggestions.map((p, idx) => (
+                      <button
+                        key={p.id}
+                        type="button"
+                        className={`home-dropdown-item ${idx === selectedIdx ? 'is-selected' : ''}`}
+                        onMouseEnter={() => setSelectedIdx(idx)}
+                        onClick={() => onNavigate({ page: 'paper', id: p.id })}
+                      >
+                        <div className="home-dropdown-main">
+                          <div className="home-dropdown-title">{p.title}</div>
+                          <div className="home-dropdown-meta">
+                            <span>{DOMAINS[p.category].label}</span>
+                            <span>· {p.venue}</span>
+                            <span>· {p.cites.toLocaleString()} 引</span>
+                          </div>
+                        </div>
+                      </button>
+                    ))}
+                  </>
+                )}
+                <button
+                  type="button"
+                  className="home-dropdown-foot"
+                  onClick={() => onNavigate({ page: 'explore', query: query.trim(), mode: 'openalex' })}
+                >
+                  <span>在 Crossref · DOAJ · Europe PMC 中检索 “{query}”</span>
+                  <span>→</span>
+                </button>
+              </div>
+            )}
+          </div>
+
+          <div className="home-chips">
+            <span className="home-chips-label">常阅：</span>
+            {POPULAR_QUERIES.map((item, idx) => (
+              <Fragment key={item.label}>
+                <button
+                  type="button"
+                  className="home-chip"
+                  onClick={() => onNavigate({ page: 'explore', query: item.query, mode: 'openalex' })}
+                >
+                  {item.label}
+                </button>
+                {idx < POPULAR_QUERIES.length - 1 && (
+                  <span className="home-chip-sep" aria-hidden="true">/</span>
+                )}
+              </Fragment>
+            ))}
+          </div>
         </div>
       </div>
 
-      <div className="home-dock anim-enter" style={{ animationDelay: '0.06s' }}>
-        <div className="home-dock-label">跨学科精选导读</div>
+      {/* Bottom 4-Column Hairline Monograph Strip */}
+      <section className="home-dock-wrap anim-enter" aria-label="精选导读">
+        <div className="home-dock-header">
+          <span>SELECTED MONOGRAPHS · 跨学科典藏导读</span>
+          <span>01 — 04</span>
+        </div>
         <div className="home-dock-grid">
-          {featuredPapers.map((p) =>
+          {featuredPapers.map((p, idx) =>
             p ? (
               <button
                 key={p.id}
@@ -215,25 +236,27 @@ export function HomeSearchPage({ onNavigate, onOpenMetrics }: HomeSearchPageProp
                 onClick={() => onNavigate({ page: 'paper', id: p.id })}
               >
                 <div className="home-dock-card-top">
-                  <span>{DOMAINS[p.category].label}</span>
-                  <span style={{ fontFamily: 'var(--font-mono)', opacity: 0.72 }}>{p.impactScore.toFixed(1)}</span>
+                  <span>0{idx + 1} · {DOMAINS[p.category].label}</span>
+                  <span>{p.year}</span>
                 </div>
                 <div className="home-dock-card-title">{p.title.split(':')[0]}</div>
-                <div className="home-dock-card-desc">{p.tags.slice(0, 2).join(' · ')}</div>
+                <div className="home-dock-card-desc">{p.venue} · 引 {p.cites.toLocaleString()}</div>
               </button>
             ) : null
           )}
         </div>
-      </div>
+      </section>
 
       <footer className="home-footer-links">
-        <span>更新于 {CATALOG_STATS.asOf}</span>
-        <a href="https://www.crossref.org" target="_blank" rel="noreferrer">Crossref</a>
-        <a href="https://doaj.org" target="_blank" rel="noreferrer">DOAJ</a>
-        <a href="https://europepmc.org" target="_blank" rel="noreferrer">Europe PMC</a>
-        <button type="button" className="home-footer-btn" onClick={onOpenMetrics}>
-          指标说明
-        </button>
+        <span>PAPERLENS ARCHIVAL INDEX · {CATALOG_STATS.asOf}</span>
+        <div className="home-footer-right">
+          <a href="https://www.crossref.org" target="_blank" rel="noreferrer">Crossref</a>
+          <a href="https://doaj.org" target="_blank" rel="noreferrer">DOAJ</a>
+          <a href="https://europepmc.org" target="_blank" rel="noreferrer">Europe PMC</a>
+          <button type="button" className="home-footer-btn" onClick={onOpenMetrics}>
+            指标说明
+          </button>
+        </div>
       </footer>
     </main>
   );

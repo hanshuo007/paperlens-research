@@ -1,4 +1,4 @@
-import { Loader2, Search, X } from 'lucide-react';
+import { Loader2 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { DomainBadge, ImpactRing } from '../components/DomainBadge';
 import { CATALOG_PAPERS, CATALOG_STATS } from '../data/catalog';
@@ -169,7 +169,6 @@ export function ExplorePage({
               onNavigate({ page: 'explore', query: filters.query.trim(), mode, discipline: filters.disciplineId });
             }}
           >
-            <Search size={17} color="var(--muted)" />
             <input
               type="search"
               value={filters.query}
@@ -177,7 +176,7 @@ export function ExplorePage({
                 setFilters((prev) => ({ ...prev, query: e.target.value }));
                 setRemotePage(1);
               }}
-              placeholder="输入关键词、DOI 或 arXiv ID"
+              placeholder="输入关键词、DOI 或 arXiv 编号…"
               aria-label="搜索论文"
             />
             {filters.query && (
@@ -188,11 +187,12 @@ export function ExplorePage({
                   setFilters((prev) => ({ ...prev, query: '' }));
                   setRemotePage(1);
                 }}
+                aria-label="清空"
               >
-                <X size={13} />
+                ×
               </button>
             )}
-            <button type="submit" className="btn-primary" style={{ minHeight: 'var(--control-sm)', padding: '0 var(--space-4)', fontSize: 'var(--text-sm)' }}>
+            <button type="submit" className="btn-primary">
               检索
             </button>
           </form>
@@ -206,26 +206,26 @@ export function ExplorePage({
                 setRemotePage(1);
               }}
             >
-              全学科全网
+              全学科免费库
             </button>
             <button
               type="button"
               className={mode === 'local' ? 'is-active' : ''}
               onClick={() => setMode('local')}
             >
-              精选精读 ({CATALOG_PAPERS.length})
+              典藏精读 ({CATALOG_PAPERS.length})
             </button>
           </div>
         </div>
 
         <div className="explore-source-bar">
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--space-15)', alignItems: 'center' }}>
-            <span>快捷词：</span>
+          <div className="home-chips" style={{ marginTop: 0 }}>
+            <span className="home-chips-label">常阅：</span>
             {POPULAR_QUERIES.slice(0, 6).map((q) => (
               <button
                 key={q.label}
                 type="button"
-                className="lab-pill"
+                className="home-chip"
                 onClick={() => {
                   setFilters((prev) => ({ ...prev, query: q.query }));
                   setRemotePage(1);
@@ -238,33 +238,32 @@ export function ExplorePage({
           <span>
             {mode === 'openalex'
               ? translatedQuery
-                ? `数据源：${remoteSourceName} · 自动映射词：${translatedQuery}`
-                : `数据源：${remoteSourceName}（自动容灾 Crossref · DOAJ · Europe PMC）`
-              : `精选跨学科精读 ${CATALOG_PAPERS.length} 篇`}
+                ? `${remoteSourceName} · ${translatedQuery}`
+                : `${remoteSourceName} · 自动容灾`
+              : `典藏库共 ${CATALOG_PAPERS.length} 篇`}
           </span>
         </div>
       </div>
 
-      {/* Mobile Collapsible Filter Toggle */}
       <button
         type="button"
         className="btn-secondary mobile-filter-toggle"
         onClick={() => setMobileFiltersOpen((v) => !v)}
       >
-        {mobileFiltersOpen ? '收起筛选条件' : '筛选条件'}
+        {mobileFiltersOpen ? '收起筛选目录' : '展开筛选目录'}
       </button>
 
       <div className="explore-layout">
         <aside className={`explore-sidebar ${mobileFiltersOpen ? 'is-open' : ''}`} aria-label="筛选条件">
           <div className="sidebar-head">
-            <h3>筛选条件</h3>
+            <h3>Filters · 筛选</h3>
             <button type="button" className="btn-ghost" onClick={resetFilters}>
               重置
             </button>
           </div>
 
           <div className="sidebar-section">
-            <label className="facet-item" style={{ padding: 0 }}>
+            <label className="facet-item">
               <span style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-2)', fontWeight: 600, color: 'var(--ink)' }}>
                 <input
                   type="checkbox"
@@ -274,14 +273,14 @@ export function ExplorePage({
                     setRemotePage(1);
                   }}
                 />
-                仅看免费全文 (Open Access)
+                仅看免费全文 (OA)
               </span>
             </label>
           </div>
 
           {mode === 'openalex' ? (
             <div className="sidebar-section">
-              <div className="sidebar-section-title">学科分类</div>
+              <div className="sidebar-section-title">学科门类</div>
               <div className="facet-list">
                 {OPENALEX_DISCIPLINES.map((disc) => (
                   <button
@@ -324,7 +323,7 @@ export function ExplorePage({
           )}
 
           <div className="sidebar-section">
-            <div className="sidebar-section-title">发表年份</div>
+            <div className="sidebar-section-title">出版年份</div>
             {mode === 'local' && (
               <div className="year-hist" aria-hidden="true">
                 {CATALOG_STATS.years.map((y) => {
@@ -377,8 +376,8 @@ export function ExplorePage({
 
           {mode === 'local' && (
             <div className="sidebar-section">
-              <div className="sidebar-section-title">阅读难度</div>
-              <div style={{ display: 'flex', gap: 'var(--space-15)' }}>
+              <div className="sidebar-section-title">难度分级</div>
+              <div className="lab-pill-group">
                 {(['入门', '进阶', '深入'] as Difficulty[]).map((lvl) => (
                   <button
                     key={lvl}
@@ -394,7 +393,7 @@ export function ExplorePage({
           )}
 
           <div className="sidebar-section">
-            <div className="sidebar-section-title">最低引用量</div>
+            <div className="sidebar-section-title">最低引用</div>
             <select
               className="pl-select"
               value={filters.minCites}
@@ -404,9 +403,9 @@ export function ExplorePage({
               }}
             >
               <option value={0}>不限</option>
-              <option value={100}>100 次以上</option>
-              <option value={1000}>1,000 次以上</option>
-              <option value={10000}>10,000 次以上</option>
+              <option value={100}>100+</option>
+              <option value={1000}>1,000+</option>
+              <option value={10000}>10,000+</option>
             </select>
           </div>
         </aside>
@@ -418,14 +417,14 @@ export function ExplorePage({
                 {filters.query
                   ? `“${filters.query}”`
                   : mode === 'openalex'
-                    ? '高影响跨学科文献'
-                    : '全部精选论文'}
+                    ? '跨学科典藏目录'
+                    : '全部交互典藏'}
               </h2>
               <span>
                 {loadingRemote
                   ? '检索中…'
                   : mode === 'openalex'
-                    ? `约 ${remoteTotal.toLocaleString()} 篇`
+                    ? `约 ${remoteTotal.toLocaleString()} 条`
                     : `共 ${results.length} 篇`}
               </span>
             </div>
@@ -433,7 +432,7 @@ export function ExplorePage({
             <div className="explore-controls">
               <select
                 className="pl-select"
-                style={{ width: 132 }}
+                style={{ width: 120 }}
                 value={filters.sortBy}
                 onChange={(e) => {
                   setFilters((prev) => ({ ...prev, sortBy: e.target.value as SearchFilters['sortBy'] }));
@@ -450,10 +449,10 @@ export function ExplorePage({
 
               <div className="view-toggle">
                 <button type="button" className={view === 'list' ? 'is-active' : ''} onClick={() => setView('list')}>
-                  列表
+                  目录
                 </button>
                 <button type="button" className={view === 'grid' ? 'is-active' : ''} onClick={() => setView('grid')}>
-                  网格
+                  双栏
                 </button>
               </div>
             </div>
@@ -461,29 +460,31 @@ export function ExplorePage({
 
           {loadingRemote ? (
             <div className="empty-state">
-              <Loader2 size={24} color="var(--brand)" className="spin" />
-              <div className="empty-state-title">正在检索免费学术文献库…</div>
+              <Loader2 size={20} color="var(--brand)" className="spin" />
+              <div className="empty-state-title">正在检索免费学术索引…</div>
             </div>
           ) : remoteError ? (
             <div className="empty-state">
-              <div style={{ fontWeight: 600, color: 'var(--accent-rose)' }}>在线检索暂不可用：{remoteError}</div>
+              <div className="empty-state-title">检索源暂时无响应</div>
+              <p style={{ margin: 0, color: 'var(--muted)' }}>{remoteError}</p>
               <button type="button" className="btn-secondary" onClick={() => setMode('local')}>
-                切回精选精读库
+                切回典藏精读库
               </button>
             </div>
           ) : results.length === 0 ? (
             <div className="empty-state">
-              <div style={{ fontWeight: 650 }}>未找到符合条件的论文</div>
+              <div className="empty-state-title">未找到符合条件的文献</div>
               <button type="button" className="btn-secondary" onClick={resetFilters}>
-                重置筛选条件
+                重置筛选
               </button>
             </div>
           ) : (
             <>
               <div className={view === 'grid' ? 'papers-grid' : 'papers-list'}>
-                {results.map((paper) => {
+                {results.map((paper, idx) => {
                   const isSaved = savedIds.includes(paper.id);
                   const isCompared = compareIds.includes(paper.id);
+                  const rowNum = String((mode === 'openalex' ? (remotePage - 1) * 12 : 0) + idx + 1).padStart(2, '0');
                   return (
                     <article
                       key={paper.id}
@@ -492,10 +493,12 @@ export function ExplorePage({
                     >
                       <div className="paper-card-top">
                         <div className="paper-card-meta-left">
+                          <span>NO. {rowNum}</span>
+                          <span>/</span>
                           <DomainBadge domain={paper.category} theme={theme} />
-                          <span>{paper.venue}</span>
-                          <span>· {paper.year}</span>
-                          {paper.isOpenAccess && <span className="oa-tag">免费全文</span>}
+                          <span>/</span>
+                          <span>{paper.venue} · {paper.year}</span>
+                          {paper.isOpenAccess && <span className="oa-tag">OA 免费全文</span>}
                         </div>
                       </div>
 
@@ -512,11 +515,9 @@ export function ExplorePage({
                         <div className="paper-card-stats">
                           <span className="paper-card-stat">引用 <strong>{paper.cites.toLocaleString()}</strong></span>
                           {paper.source === 'curated' && (
-                            <span className="paper-card-stat">{paper.readingMinutes} 分钟</span>
+                            <span className="paper-card-stat">精读 {paper.readingMinutes} min</span>
                           )}
-                          {paper.doi && (
-                            <span className="paper-card-stat" style={{ fontFamily: 'var(--font-mono)' }}>DOI</span>
-                          )}
+                          <span className="paper-card-stat">含关联星图</span>
                         </div>
 
                         <div className="paper-card-actions">
@@ -537,7 +538,7 @@ export function ExplorePage({
                             className={`card-action-btn ${isSaved ? 'is-active' : ''}`}
                             onClick={() => onToggleSave(paper.id)}
                           >
-                            {isSaved ? '已收藏' : '收藏'}
+                            {isSaved ? '已藏' : '收藏'}
                           </button>
                         </div>
                       </div>
@@ -547,7 +548,7 @@ export function ExplorePage({
               </div>
 
               {mode === 'openalex' && remoteTotalPages > 1 && (
-                <nav className="pagination-bar" aria-label="检索结果分页">
+                <nav className="pagination-bar" aria-label="分页">
                   <button
                     type="button"
                     className="btn-secondary"
@@ -557,10 +558,10 @@ export function ExplorePage({
                       window.scrollTo({ top: 0, behavior: 'smooth' });
                     }}
                   >
-                    上一页
+                    ← 上一页
                   </button>
                   <span className="pagination-status">
-                    第 {remotePage} / {remoteTotalPages} 页
+                    {remotePage} / {remoteTotalPages}
                   </span>
                   <button
                     type="button"
@@ -571,7 +572,7 @@ export function ExplorePage({
                       window.scrollTo({ top: 0, behavior: 'smooth' });
                     }}
                   >
-                    下一页
+                    下一页 →
                   </button>
                 </nav>
               )}

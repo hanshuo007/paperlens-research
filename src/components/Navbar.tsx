@@ -1,4 +1,3 @@
-import { Moon, Sun } from 'lucide-react';
 import type { RouteState } from '../types/paper';
 
 interface NavbarProps {
@@ -37,7 +36,7 @@ export function Navbar({
             }}
           >
             <span className="pl-brand-mark" aria-hidden="true" />
-            <span className="pl-brand-text">PaperLens</span>
+            <span className="pl-brand-text">PAPERLENS</span>
           </a>
 
           <nav className="pl-nav-links" aria-label="主导航">
@@ -49,17 +48,17 @@ export function Navbar({
                 onNavigate({ page: 'home' });
               }}
             >
-              搜索
+              检索
             </a>
             <a
               href="#/explore"
               className={`pl-nav-link ${route.page === 'explore' || route.page === 'paper' ? 'is-active' : ''}`}
               onClick={(e) => {
                 e.preventDefault();
-                onNavigate({ page: 'explore', query: '', mode: 'local' });
+                onNavigate({ page: 'explore', query: '', mode: 'openalex' });
               }}
             >
-              论文库
+              典藏目录
             </a>
             <a
               href="#/topics"
@@ -69,7 +68,7 @@ export function Navbar({
                 onNavigate({ page: 'topics' });
               }}
             >
-              专题
+              专题策展
             </a>
             <a
               href="#/saved"
@@ -79,32 +78,30 @@ export function Navbar({
                 onNavigate({ page: 'saved' });
               }}
             >
-              收藏{savedCount > 0 ? ` ${savedCount}` : ''}
+              个人书架{savedCount > 0 ? ` [${savedCount}]` : ''}
             </a>
           </nav>
 
           <div className="pl-nav-tools">
             <button type="button" className="pl-tool-btn metrics-btn" onClick={onOpenMetrics}>
-              <span className="label-hide-sm">指标说明</span>
+              指标
             </button>
-
+            <span className="pl-tool-sep metrics-sep" aria-hidden="true">/</span>
             <button
               type="button"
               className={`pl-tool-btn ${compareCount > 0 ? 'has-count' : ''}`}
               onClick={onOpenCompare}
             >
-              <span className="label-hide-sm">对比</span>
-              <span className="pl-count-pill">{compareCount}</span>
+              对比 [{compareCount}]
             </button>
-
+            <span className="pl-tool-sep" aria-hidden="true">/</span>
             <button
               type="button"
               className="pl-icon-btn"
               onClick={onToggleTheme}
               aria-label={theme === 'dark' ? '切换浅色模式' : '切换深色模式'}
-              title={theme === 'dark' ? '切换浅色模式' : '切换深色模式'}
             >
-              {theme === 'dark' ? <Sun size={15} /> : <Moon size={15} />}
+              {theme === 'dark' ? '日览' : '夜览'}
             </button>
           </div>
         </div>
@@ -119,17 +116,17 @@ export function Navbar({
             onNavigate({ page: 'home' });
           }}
         >
-          <span>搜索</span>
+          检索
         </a>
         <a
           href="#/explore"
           className={route.page === 'explore' || route.page === 'paper' ? 'is-active' : ''}
           onClick={(e) => {
             e.preventDefault();
-            onNavigate({ page: 'explore', query: '', mode: 'local' });
+            onNavigate({ page: 'explore', query: '', mode: 'openalex' });
           }}
         >
-          <span>论文库</span>
+          目录
         </a>
         <a
           href="#/topics"
@@ -139,7 +136,7 @@ export function Navbar({
             onNavigate({ page: 'topics' });
           }}
         >
-          <span>专题</span>
+          专题
         </a>
         <a
           href="#/saved"
@@ -149,7 +146,7 @@ export function Navbar({
             onNavigate({ page: 'saved' });
           }}
         >
-          <span>收藏</span>
+          书架
         </a>
       </nav>
     </>

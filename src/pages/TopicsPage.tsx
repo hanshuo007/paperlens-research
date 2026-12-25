@@ -19,7 +19,7 @@ export function TopicsPage({ topicId, theme, readIds, savedIds, onNavigate, onTo
       return (
         <main className="page-container">
           <p>未找到该专题。</p>
-          <button type="button" className="btn-primary" onClick={() => onNavigate({ page: 'topics' })}>返回专题列表</button>
+          <button type="button" className="btn-primary" onClick={() => onNavigate({ page: 'topics' })}>返回专题策展</button>
         </main>
       );
     }
@@ -29,21 +29,18 @@ export function TopicsPage({ topicId, theme, readIds, savedIds, onNavigate, onTo
 
     return (
       <main className="page-container anim-enter">
-        <button type="button" className="back-link" style={{ marginBottom: 18 }} onClick={() => onNavigate({ page: 'topics' })}>
-          ← 全部专题
+        <button type="button" className="back-link" onClick={() => onNavigate({ page: 'topics' })}>
+          ← 全部专题策展
         </button>
 
-        <div className="sc-card" style={{ marginBottom: 24 }}>
-          <div className="topic-card-accent" style={{ background: 'var(--brand)', marginBottom: 12 }} />
-          <h1 style={{ margin: '0 0 8px', fontSize: '1.7rem', fontWeight: 750 }}>{topic.title}</h1>
-          <p style={{ margin: '0 0 16px', color: 'var(--muted)' }}>{topic.subtitle}</p>
-          <div className="roadmap-progress-wrap" style={{ marginBottom: 0 }}>
+        <div className="page-hero" style={{ marginTop: 'var(--space-5)' }}>
+          <h1>{topic.title}</h1>
+          <p>{topic.subtitle}</p>
+          <div className="roadmap-progress-wrap" style={{ marginTop: 'var(--space-5)', marginBottom: 0 }}>
             <div className="roadmap-bar">
               <div className="roadmap-bar-fill" style={{ width: `${pct}%` }} />
             </div>
-            <span style={{ fontSize: '0.8rem', fontFamily: 'var(--font-mono)', fontWeight: 600, color: 'var(--brand)' }}>
-              {completed} / {papers.length}（{pct}%）
-            </span>
+            <span className="showcase-venue-pill">{completed} / {papers.length}（{pct}%）</span>
           </div>
         </div>
 
@@ -53,29 +50,29 @@ export function TopicsPage({ topicId, theme, readIds, savedIds, onNavigate, onTo
               <article key={paper.id} className="paper-card" onClick={() => onNavigate({ page: 'paper', id: paper.id })}>
                 <div className="paper-card-top">
                   <div className="paper-card-meta-left">
-                    <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.72rem', color: 'var(--faint)' }}>0{idx + 1}</span>
+                    <span>NO. 0{idx + 1}</span>
+                    <span>/</span>
                     <DomainBadge domain={paper.category} theme={theme} />
+                    <span>/</span>
                     <span>{paper.venue}</span>
-                    {readIds.includes(paper.id) && (
-                      <span style={{ color: 'var(--brand)', fontWeight: 600 }}>已读</span>
-                    )}
+                    {readIds.includes(paper.id) && <span className="oa-tag">已读</span>}
                   </div>
                 </div>
                 <div className="paper-card-body">
                   <div className="paper-card-main">
                     <h3 className="paper-card-title">{paper.title}</h3>
-                    <p className="paper-card-brief" style={{ marginTop: 6 }}>{paper.brief}</p>
+                    <p className="paper-card-brief">{paper.brief}</p>
                   </div>
                   <ImpactRing score={paper.impactScore} />
                 </div>
                 <div className="paper-card-foot" onClick={(e) => e.stopPropagation()}>
-                  <span className="paper-card-stat">{paper.readingMinutes} 分钟 · {paper.level}</span>
+                  <span className="paper-card-stats">{paper.readingMinutes} min · {paper.level}</span>
                   <button
                     type="button"
                     className={`card-action-btn ${savedIds.includes(paper.id) ? 'is-active' : ''}`}
                     onClick={() => onToggleSave(paper.id)}
                   >
-                    {savedIds.includes(paper.id) ? '已收藏' : '收藏'}
+                    {savedIds.includes(paper.id) ? '已藏' : '收藏'}
                   </button>
                 </div>
               </article>
@@ -89,12 +86,12 @@ export function TopicsPage({ topicId, theme, readIds, savedIds, onNavigate, onTo
   return (
     <main className="page-container anim-enter">
       <div className="page-hero">
-        <h1>精选专题</h1>
-        <p>按技术演进脉络编排的 6 条学习路线，系统建立核心知识框架。</p>
+        <h1>专题策展</h1>
+        <p>跨越计算机、物理、生命科学与经济学的 {TOPICS.length} 条主题阅读脉络。</p>
       </div>
 
       <div className="topics-grid">
-        {TOPICS.map((topic) => {
+        {TOPICS.map((topic, idx) => {
           const totalMin = topic.paperIds.reduce((sum, id) => sum + (getPaperById(id)?.readingMinutes ?? 0), 0);
           return (
             <button
@@ -103,12 +100,13 @@ export function TopicsPage({ topicId, theme, readIds, savedIds, onNavigate, onTo
               className="topic-card"
               onClick={() => onNavigate({ page: 'topic', id: topic.id })}
             >
-              <div className="topic-card-accent" style={{ background: 'var(--brand)' }} />
+              <div className="topic-card-accent" />
+              <div className="showcase-venue-pill">SERIES 0{idx + 1}</div>
               <h3>{topic.title}</h3>
               <p>{topic.subtitle}</p>
               <div className="topic-card-foot">
                 <span>{topic.paperIds.length} 篇 · 约 {totalMin} 分钟</span>
-                <span>进入 →</span>
+                <span>展卷 →</span>
               </div>
             </button>
           );

@@ -1,8 +1,7 @@
-/* Interactive Principle Labs */
+/* Copperplate Scientific Plates (Interactive Principle Labs) */
 .lab-shell {
-  border-radius: var(--radius-xl);
+  border: 1px solid var(--stroke-strong);
   background: var(--surface);
-  border: 1px solid var(--stroke);
   overflow: hidden;
 }
 
@@ -13,18 +12,28 @@
   flex-wrap: wrap;
   gap: var(--space-3);
   padding: var(--space-4) var(--space-5);
-  background: var(--surface-soft);
-  border-bottom: 1px solid var(--divider);
+  background: var(--bg-elevated);
+  border-bottom: 1px solid var(--stroke);
+}
+
+.lab-plate-kicker {
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--brand);
+  margin-bottom: 2px;
 }
 
 .lab-topbar h4 {
   margin: 0;
-  font-size: var(--text-md);
-  font-weight: 700;
+  font-family: var(--font-serif);
+  font-size: 1.25rem;
+  font-weight: 600;
 }
 
 .lab-topbar p {
-  margin: var(--space-05) 0 0;
+  margin: 2px 0 0;
   font-size: var(--text-xs);
   color: var(--muted);
 }
@@ -41,10 +50,8 @@
   align-items: center;
   flex-wrap: wrap;
   gap: var(--space-3) var(--space-5);
-  padding: var(--space-3) var(--space-4);
-  border-radius: var(--radius-md);
-  background: var(--bg);
-  border: 1px solid var(--divider);
+  padding: var(--space-3) 0;
+  border-bottom: 1px solid var(--divider);
 }
 
 .lab-ctrl-group {
@@ -52,12 +59,14 @@
   align-items: center;
   flex-wrap: wrap;
   gap: var(--space-2);
+  font-family: var(--font-mono);
   font-size: var(--text-xs);
   color: var(--ink-secondary);
 }
 
 .lab-ctrl-group label {
-  font-weight: 600;
+  font-weight: 500;
+  color: var(--muted);
   white-space: nowrap;
 }
 
@@ -69,42 +78,39 @@
 .lab-pill-group {
   display: inline-flex;
   flex-wrap: wrap;
-  gap: var(--space-1);
+  gap: var(--space-15);
 }
 
 .lab-pill {
-  min-height: 28px;
-  padding: var(--space-1) var(--space-2);
-  border-radius: var(--radius-pill);
+  padding: var(--space-05) var(--space-2);
+  border-radius: var(--radius-xs);
   border: 1px solid var(--stroke);
-  background: var(--surface);
-  font-size: var(--text-xs);
-  font-weight: 500;
+  background: transparent;
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
   color: var(--muted);
 }
 
 .lab-pill:hover {
-  border-color: var(--brand);
-  color: var(--brand);
+  border-color: var(--ink);
+  color: var(--ink);
 }
 
 .lab-pill.is-active {
-  background: var(--brand);
-  border-color: var(--brand);
-  color: var(--brand-contrast);
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--bg);
   font-weight: 600;
 }
 
 .lab-caption {
-  padding: var(--space-2) var(--space-3);
-  border-radius: var(--radius-sm);
-  background: var(--surface-soft);
-  border-left: 2px solid var(--brand);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--divider);
   font-size: var(--text-xs);
+  font-style: italic;
   color: var(--muted);
 }
 
-/* 1. Attention Matrix */
 .attn-layout {
   display: grid;
   grid-template-columns: 1.15fr 1fr;
@@ -114,7 +120,6 @@
 
 .attn-beams-stage {
   padding: var(--space-4) var(--space-3);
-  border-radius: var(--radius-md);
   background: var(--bg);
   border: 1px solid var(--divider);
   overflow-x: auto;
@@ -130,11 +135,10 @@
 .attn-token {
   min-width: 48px;
   padding: var(--space-15) var(--space-2);
-  border-radius: var(--radius-sm);
   border: 1px solid var(--stroke);
   background: var(--surface);
   font-size: var(--text-xs);
-  font-weight: 600;
+  font-weight: 500;
   text-align: center;
 }
 
@@ -150,31 +154,28 @@
 
 .attn-matrix {
   display: grid;
-  gap: var(--space-1);
+  gap: 3px;
   padding: var(--space-3);
-  border-radius: var(--radius-md);
   background: var(--bg);
   border: 1px solid var(--divider);
 }
 
 .attn-cell {
   aspect-ratio: 1;
-  border-radius: var(--radius-xs);
   display: grid;
   place-items: center;
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
   font-size: 0.65rem;
-  font-weight: 600;
+  font-weight: 500;
   border: 1px solid transparent;
 }
 
 .attn-cell:hover,
 .attn-cell.is-highlighted {
-  border-color: var(--brand);
+  border-color: var(--ink);
 }
 
-/* 2. Diffusion Canvas */
 .diff-layout {
   display: grid;
   grid-template-columns: 264px minmax(0, 1fr);
@@ -183,10 +184,8 @@
 }
 
 .diff-canvas-wrap {
-  border-radius: var(--radius-md);
-  overflow: hidden;
-  border: 1px solid var(--stroke);
-  background: #0d1018;
+  border: 1px solid var(--stroke-strong);
+  background: #121110;
   aspect-ratio: 1;
 }
 
@@ -199,39 +198,34 @@
 .diff-stats {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  gap: var(--space-2);
+  border-top: 1px solid var(--divider);
   margin-top: var(--space-3);
 }
 
 .diff-stat {
-  padding: var(--space-2) var(--space-3);
-  border-radius: var(--radius-sm);
-  background: var(--bg);
-  border: 1px solid var(--divider);
+  padding: var(--space-3) var(--space-2) 0 0;
 }
 
 .diff-stat-val {
-  font-family: var(--font-mono);
+  font-family: var(--font-serif);
   font-variant-numeric: tabular-nums;
-  font-size: var(--text-md);
-  font-weight: 700;
+  font-size: 1.35rem;
+  font-weight: 600;
   color: var(--brand);
 }
 
 .diff-stat-lbl {
-  font-size: var(--text-xs);
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
   color: var(--faint);
 }
 
-/* 3. Residual Gradient Flow */
 .grad-chart {
   padding: var(--space-4);
-  border-radius: var(--radius-md);
   background: var(--bg);
   border: 1px solid var(--divider);
 }
 
-/* 4. RAG Retrieval */
 .rag-flow {
   display: grid;
   grid-template-columns: 1fr 1.15fr;
@@ -240,7 +234,6 @@
 
 .rag-chunk {
   padding: var(--space-3);
-  border-radius: var(--radius-md);
   border: 1px solid var(--stroke);
   background: var(--bg);
   margin-bottom: var(--space-2);
@@ -254,14 +247,14 @@
 .rag-chunk-head {
   display: flex;
   justify-content: space-between;
-  font-size: var(--text-xs);
-  font-weight: 700;
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  font-weight: 600;
   margin-bottom: var(--space-1);
 }
 
 .rag-sim-bar {
-  height: var(--space-1);
-  border-radius: var(--radius-pill);
+  height: 2px;
   background: var(--stroke);
   margin-top: var(--space-2);
   overflow: hidden;
@@ -269,14 +262,11 @@
 
 .rag-sim-fill {
   height: 100%;
-  border-radius: var(--radius-pill);
   background: var(--brand);
-  transition: width 0.25s var(--ease-out);
 }
 
 .rag-answer-box {
   padding: var(--space-4);
-  border-radius: var(--radius-md);
   background: var(--bg);
   border: 1px solid var(--stroke);
   display: flex;
@@ -286,26 +276,23 @@
 
 .rag-cite-badge {
   display: inline-block;
-  padding: 0 var(--space-15);
-  margin: 0 var(--space-05);
-  border-radius: var(--radius-xs);
+  padding: 0 var(--space-1);
+  margin: 0 2px;
   background: var(--brand);
   color: var(--brand-contrast);
   font-family: var(--font-mono);
-  font-size: var(--text-xs);
-  font-weight: 700;
+  font-size: 0.7rem;
+  font-weight: 600;
 }
 
 .rag-warn {
   padding: var(--space-2) var(--space-3);
-  border-radius: var(--radius-sm);
-  background: rgba(184, 55, 76, 0.1);
+  border-left: 2px solid var(--accent-rose);
+  background: rgba(158, 42, 43, 0.08);
   color: var(--accent-rose);
   font-size: var(--text-xs);
-  font-weight: 600;
 }
 
-/* 5. LoRA / Systems VRAM */
 .vram-compare {
   display: flex;
   flex-direction: column;
@@ -313,10 +300,8 @@
 }
 
 .vram-row {
-  padding: var(--space-3) var(--space-4);
-  border-radius: var(--radius-md);
-  background: var(--bg);
-  border: 1px solid var(--divider);
+  padding: var(--space-3) 0;
+  border-bottom: 1px solid var(--divider);
 }
 
 .vram-row-head {
@@ -325,15 +310,14 @@
   flex-wrap: wrap;
   gap: var(--space-2);
   font-size: var(--text-sm);
-  font-weight: 600;
+  font-weight: 500;
   margin-bottom: var(--space-2);
   font-variant-numeric: tabular-nums;
 }
 
 .vram-track {
-  height: var(--space-5);
-  border-radius: var(--radius-sm);
-  background: var(--surface-soft);
+  height: 18px;
+  background: var(--bg);
   border: 1px solid var(--stroke);
   display: flex;
   overflow: hidden;
@@ -348,19 +332,18 @@
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-4);
-  font-size: var(--text-xs);
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
   color: var(--muted);
 }
 
 .vram-dot {
   display: inline-block;
-  width: var(--space-2);
-  height: var(--space-2);
-  border-radius: var(--space-05);
+  width: 8px;
+  height: 8px;
   margin-right: var(--space-15);
 }
 
-/* 6. CLIP Similarity Matrix */
 .clip-layout {
   display: grid;
   grid-template-columns: 1.2fr 1fr;
@@ -378,17 +361,15 @@
 
 .clip-cell {
   height: var(--control-lg);
-  border-radius: var(--radius-sm);
   display: grid;
   place-items: center;
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
   font-size: var(--text-xs);
-  font-weight: 700;
+  font-weight: 600;
   border: 1px solid transparent;
 }
 
-/* 7. RL Reasoning */
 .rl-layout {
   display: grid;
   grid-template-columns: 1.1fr 1fr;
@@ -397,7 +378,6 @@
 
 .think-card {
   padding: var(--space-3);
-  border-radius: var(--radius-md);
   background: var(--bg);
   border: 1px solid var(--stroke);
   margin-bottom: var(--space-2);
@@ -412,8 +392,9 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  font-size: var(--text-xs);
-  font-weight: 700;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 600;
   margin-bottom: var(--space-15);
 }
 
@@ -424,7 +405,6 @@
   color: var(--ink-secondary);
 }
 
-/* Anatomy fallback lab */
 .anatomy-flow {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -433,7 +413,6 @@
 
 .anatomy-card {
   padding: var(--space-4);
-  border-radius: var(--radius-md);
   border: 1px solid var(--stroke);
   background: var(--bg);
   text-align: left;
@@ -461,6 +440,5 @@
   }
   .clip-matrix {
     grid-template-columns: 64px repeat(4, 1fr);
-    gap: var(--space-1);
   }
 }

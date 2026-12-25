@@ -122,6 +122,8 @@ function stripTags(html?: string): string {
     .replace(/&gt;/g, '>')
     .replace(/&amp;/g, '&')
     .replace(/&quot;/g, '"')
+    .replace(/&#39;|&apos;/g, "'")
+    .replace(/&#(\d+);/g, (_, code) => String.fromCharCode(Number(code)))
     .replace(/\s+/g, ' ')
     .trim();
 }
@@ -280,20 +282,21 @@ function createRemotePaper(params: {
   sourceLabel: string;
 }): Paper {
   const { domain, labType } = inferDomainAndLab(`${params.title} ${params.tags.join(' ')} ${params.abstract}`);
+  const cleanVenue = stripTags(params.venue) || params.sourceLabel;
   const cleanAbs = stripTags(params.abstract);
   const brief = cleanAbs
     ? cleanAbs.length > 180
       ? `${cleanAbs.slice(0, 180)}…`
       : cleanAbs
-    : `来自 ${params.sourceLabel} 公共学术索引，发表于 ${params.venue || params.year}，点击查看完整信息与原文链接。`;
+    : `来自 ${params.sourceLabel} 公共学术索引，发表于 ${cleanVenue || params.year}，点击查看完整信息与原文链接。`;
 
   const raw: RawPaper = {
     id: params.id,
-    title: params.title || 'Untitled Paper',
+    title: stripTags(params.title) || 'Untitled Paper',
     authors: params.authors.length ? params.authors.slice(0, 10) : ['Unknown Author'],
     date: params.date || `${params.year}-01-01`,
     year: params.year || 2025,
-    venue: params.venue || params.sourceLabel,
+    venue: stripTags(params.venue) || params.sourceLabel,
     category: domain,
     tags: params.tags.length ? params.tags.slice(0, 3) : [params.sourceLabel],
     level: params.cites > 500 ? '进阶' : '深入',
@@ -728,6 +731,170 @@ export async function fetchOpenAlexWork(id: string): Promise<Paper | null> {
 }
 
 export async function fetchRelatedOpenAlexWorks(_ids: string[]): Promise<Paper[]> {
-  // Crossref/DOAJ/EuropePMC don't share OpenAlex W-IDs; keep curated links intact without hitting rate-limited OpenAlex.
   return [];
+}
+
+export interface StarLinkNode {
+  id: string;
+  paper: Paper;
+  relation: 'foundation' | 'peer' | 'descendant' | 'cross';
+  label: string;
+  sharedConcepts: string[];
+  strength: number; // 0.35 - 1.0
+}
+
+function getTopKeywords(title: string): string[] {
+  const stop = new Set(['with', 'from', 'that', 'this', 'using', 'into', 'for', 'and', 'the', 'are', 'via', 'based', 'towards', 'learning', 'neural', 'model', 'models', 'study', 'analysis', 'method', 'approach', 'paper', 'high', 'deep', 'large']);
+  return title
+    .toLowerCase()
+    .replace(/[^a-z0-9\s-]/g, ' ')
+    .split(/\s+/)
+    .filter((w) => w.length >= 4 && !stop.has(w))
+    .slice(0, 4);
+}
+
+/**
+ * Builds rich, non-empty star graph links for ANY paper (curated or live remote).
+ * Curated papers merge explicit links + reverse links + shared-domain/tag satellites.
+ */
+export function buildCuratedStarNodes(paper: Paper): StarLinkNode[] {
+  const map = new Map<string, StarLinkNode>();
+  const curatedById = new Map(CATALOG_PAPERS.map((p) => [p.id, p]));
+
+  // 1. Explicit outgoing links
+  for (const link of paper.constellation) {
+    const target = curatedById.get(link.id) || remoteCache.get(link.id);
+    if (!target || target.id === paper.id) continue;
+    const shared = paper.tags.filter((t) => target.tags.some((tt) => tt.toLowerCase() === t.toLowerCase()));
+    map.set(target.id, {
+      id: target.id,
+      paper: target,
+      relation: link.relation,
+      label: link.label,
+      sharedConcepts: shared.length ? shared : target.tags.slice(0, 2),
+      strength: 0.92,
+    });
+  }
+
+  // 2. Automatic reverse links from other catalog papers pointing to this paper
+  for (const other of CATALOG_PAPERS) {
+    if (other.id === paper.id || map.has(other.id)) continue;
+    const rev = other.constellation.find((c) => c.id === paper.id);
+    if (rev) {
+      const flippedRel: StarLinkNode['relation'] =
+        rev.relation === 'foundation' ? 'descendant' : rev.relation === 'descendant' ? 'foundation' : 'peer';
+      map.set(other.id, {
+        id: other.id,
+        paper: other,
+        relation: flippedRel,
+        label:
+          flippedRel === 'descendant'
+            ? `基于本文演进：${rev.label}`
+            : flippedRel === 'foundation'
+              ? `为本文奠基：${rev.label}`
+              : rev.label,
+        sharedConcepts: other.tags.slice(0, 2),
+        strength: 0.8,
+      });
+    }
+  }
+
+  // 3. Shared-tag or same-domain neighbors to ensure a lush, balanced radial constellation (target 6-8 stars)
+  if (map.size < 6) {
+    const scored = CATALOG_PAPERS.filter((c) => c.id !== paper.id && !map.has(c.id))
+      .map((c) => {
+        const sharedTags = paper.tags.filter((t) => c.tags.some((tt) => tt.toLowerCase().includes(t.toLowerCase()) || t.toLowerCase().includes(tt.toLowerCase())));
+        const sameDomain = c.category === paper.category ? 1 : 0;
+        const yearGap = Math.abs(c.year - paper.year);
+        return { c, sharedTags, sameDomain, yearGap, score: sharedTags.length * 4 + sameDomain * 3 - yearGap * 0.1 };
+      })
+      .sort((a, b) => b.score - a.score);
+
+    for (const item of scored) {
+      if (map.size >= 7) break;
+      const isCross = item.sameDomain === 0;
+      const rel: StarLinkNode['relation'] = isCross
+        ? 'cross'
+        : item.c.year < paper.year - 1
+          ? 'foundation'
+          : item.c.year > paper.year + 1
+            ? 'descendant'
+            : 'peer';
+      const reason = isCross
+        ? `跨学科共振 · 共享「${item.sharedTags[0] || item.c.tags[0]}」方法或科学视角`
+        : item.sharedTags.length
+          ? `围绕「${item.sharedTags.slice(0, 2).join('、')}」展开的${rel === 'foundation' ? '前置基础' : rel === 'descendant' ? '后续推进' : '同期对照'}`
+          : `同属「${item.c.venue.split(' ')[0]} / 同领域」关键文献（发表相差 ${item.yearGap} 年）`;
+      map.set(item.c.id, {
+        id: item.c.id,
+        paper: item.c,
+        relation: rel,
+        label: reason,
+        sharedConcepts: item.sharedTags.length ? item.sharedTags : item.c.tags.slice(0, 2),
+        strength: isCross ? 0.48 : 0.62,
+      });
+    }
+  }
+
+  return Array.from(map.values()).slice(0, 8);
+}
+
+/**
+ * Fetches live satellite papers from Crossref / Europe PMC for non-curated papers
+ * and merges them with same-discipline curated anchors so every paper has a living star graph.
+ */
+export async function fetchLiveRelatedPapers(paper: Paper): Promise<StarLinkNode[]> {
+  const baseNodes = buildCuratedStarNodes(paper);
+  if (paper.source === 'curated' && baseNodes.length >= 6) {
+    return baseNodes;
+  }
+
+  const keywords = getTopKeywords(paper.title);
+  const query = keywords.length >= 2 ? keywords.slice(0, 3).join(' ') : paper.tags.slice(0, 2).join(' ') || paper.title.slice(0, 40);
+
+  const liveSatellites: StarLinkNode[] = [];
+  try {
+    const res =
+      paper.category === 'biomed'
+        ? await searchEuropePMC({ query, perPage: 6, sortBy: 'cites' })
+        : await searchCrossref({ query, perPage: 6, sortBy: 'recommended' });
+
+    for (const candidate of res.papers) {
+      if (candidate.id === paper.id) continue;
+      if (paper.doi && candidate.doi && candidate.doi.toLowerCase() === paper.doi.toLowerCase()) continue;
+      const candWords = getTopKeywords(candidate.title);
+      const overlap = keywords.filter((w) => candWords.includes(w));
+      const rel: StarLinkNode['relation'] =
+        candidate.year < paper.year - 1
+          ? 'foundation'
+          : candidate.year > paper.year + 1
+            ? 'descendant'
+            : 'peer';
+      const label = overlap.length
+        ? `核心词重合（${overlap.slice(0, 2).join(' / ')}）· ${rel === 'foundation' ? '前期相关研究' : rel === 'descendant' ? '后续延伸工作' : '同期对照研究'}`
+        : `同主题检索邻近 · 来自 ${candidate.venue}（${candidate.year}）`;
+
+      liveSatellites.push({
+        id: candidate.id,
+        paper: candidate,
+        relation: rel,
+        label,
+        sharedConcepts: overlap.length ? overlap : candidate.tags.slice(0, 2),
+        strength: Math.min(0.95, 0.55 + overlap.length * 0.16),
+      });
+      if (liveSatellites.length >= 5) break;
+    }
+  } catch {
+    // gracefully fall back to curated anchors below
+  }
+
+  // Merge live satellites + 2-3 closest curated anchor stars for cross-era context
+  const merged = new Map<string, StarLinkNode>();
+  for (const s of liveSatellites) merged.set(s.id, s);
+  for (const anchor of baseNodes.slice(0, 3)) {
+    if (!merged.has(anchor.id)) {
+      merged.set(anchor.id, { ...anchor, relation: anchor.paper.category === paper.category ? anchor.relation : 'cross' });
+    }
+  }
+  return Array.from(merged.values()).slice(0, 8);
 }

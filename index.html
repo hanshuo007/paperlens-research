@@ -3,15 +3,15 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>PaperLens · 交互式学术论文发现与精读平台</title>
+    <title>PAPERLENS — 学术典藏与精读索引</title>
     <meta
       name="description"
-      content="以极简独立搜索入口与前卫交互式论文导读重构学术阅读体验：多维度认知焦距、交互原理实验室、知识星图与引用观测台。"
+      content="以典藏出版物美学重构学术检索与文献精读：覆盖全学科免费学术索引、交互式科学图版、原位公式注疏与引用谱系。"
     />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;0,700;1,400;1,500&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&family=Noto+Serif+SC:wght@400;500;600;700&display=swap"
       rel="stylesheet"
     />
     <script>
@@ -20,8 +20,8 @@
           var saved = localStorage.getItem('paperlens.theme');
           if (saved === 'dark' || saved === 'light') {
             document.documentElement.dataset.theme = saved;
-          } else if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
-            document.documentElement.dataset.theme = 'dark';
+          } else {
+            document.documentElement.dataset.theme = 'light';
           }
         } catch (e) {}
       })();

@@ -22,14 +22,14 @@ export function DiffusionLab() {
     const ctx = off.getContext('2d');
     if (!ctx) return;
 
-    // Draw a crisp geometric orbital emblem aligned with Editorial Cobalt palette
-    ctx.fillStyle = '#0d1018';
+    // Archival inkstone, vermilion & parchment astrolabe emblem
+    ctx.fillStyle = '#121110';
     ctx.fillRect(0, 0, size, size);
 
     const grad = ctx.createRadialGradient(size / 2, size / 2, 10, size / 2, size / 2, 110);
-    grad.addColorStop(0, '#a3bcff');
-    grad.addColorStop(0.55, '#2145d6');
-    grad.addColorStop(1, '#0d1018');
+    grad.addColorStop(0, '#e05a43');
+    grad.addColorStop(0.55, '#6b281c');
+    grad.addColorStop(1, '#121110');
     ctx.fillStyle = grad;
     ctx.beginPath();
     ctx.arc(size / 2, size / 2, 92, 0, Math.PI * 2);
