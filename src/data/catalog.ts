@@ -18,7 +18,7 @@ export function computeImpactScore(cites: number, cites2026: number): number {
 
 export function hydratePaper(raw: RawPaper): Paper {
   const cites2026 = raw.history['2026'] ?? 0;
-  const isExternalId = raw.id.startsWith('W');
+  const isExternalId = raw.id.startsWith('W') || raw.source === 'openalex';
   return {
     ...raw,
     cites2026,
@@ -27,22 +27,28 @@ export function hydratePaper(raw: RawPaper): Paper {
     source: raw.source ?? 'curated',
     isOpenAccess: raw.isOpenAccess ?? !isExternalId,
     pdfUrl: raw.pdfUrl ?? (isExternalId ? undefined : `https://arxiv.org/pdf/${raw.id}`),
-    absUrl: raw.absUrl ?? (raw.doi ? `https://doi.org/${raw.doi}` : isExternalId ? `https://openalex.org/${raw.id}` : `https://arxiv.org/abs/${raw.id}`),
+    absUrl:
+      raw.absUrl ??
+      (raw.doi
+        ? `https://doi.org/${raw.doi}`
+        : raw.source === 'openalex'
+          ? undefined
+          : isExternalId
+            ? `https://openalex.org/${raw.id}`
+            : `https://arxiv.org/abs/${raw.id}`),
   };
 }
 
 export const CATALOG_PAPERS: Paper[] = ALL_RAW_PAPERS.map(hydratePaper);
 
-export const PAPER_MAP: Record<string, Paper> = Object.fromEntries(
-  CATALOG_PAPERS.map((p) => [p.id, p])
-);
+export const PAPER_MAP: Record<string, Paper> = Object.fromEntries(CATALOG_PAPERS.map((p) => [p.id, p]));
 
 /* Multidisciplinary flagship picks shown cleanly on the standalone homepage dock */
 export const FEATURED_SHOWCASE_IDS: string[] = [
-  '1706.03762',   // Attention Is All You Need (CS/NLP)
-  'W3177828909',  // AlphaFold 2 (BioMed / AI4Science)
-  '2501.12948',   // DeepSeek-R1 (LLM)
-  'W2280200303',  // Gravitational Waves LIGO (Physics)
+  '1706.03762', // Attention Is All You Need (CS/NLP)
+  'W3177828909', // AlphaFold 2 (BioMed / AI4Science)
+  '2501.12948', // DeepSeek-R1 (LLM)
+  'W2280200303', // Gravitational Waves LIGO (Physics)
 ];
 
 const YEAR_SET = new Set(CATALOG_PAPERS.map((p) => p.year).filter((y) => y >= 2012));
@@ -53,7 +59,9 @@ export const CATALOG_STATS = {
   count: CATALOG_PAPERS.length,
   peakTotalCites: PEAK_TOTAL_CITES,
   peak2026Cites: PEAK_2026_CITES,
-  years: SORTED_YEARS.length ? SORTED_YEARS : [2014, 2015, 2016, 2017, 2018, 2020, 2021, 2022, 2023, 2024, 2025],
+  years: SORTED_YEARS.length
+    ? SORTED_YEARS
+    : [2014, 2015, 2016, 2017, 2018, 2020, 2021, 2022, 2023, 2024, 2025],
 };
 
 export function getPaperById(id: string): Paper | undefined {

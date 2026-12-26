@@ -1,18 +1,19 @@
 import { Check } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useLayoutEffect, useState } from 'react';
 import { Navbar } from './components/Navbar';
 import { useHashRouter } from './hooks/useHashRouter';
 import { ExplorePage } from './pages/ExplorePage';
 import { HomeSearchPage } from './pages/HomeSearchPage';
-import { PaperShowcasePage } from './pages/PaperShowcasePage';
 import { storage } from './utils/storage';
+
+const PaperShowcasePage = lazy(() => import('./pages/PaperShowcasePage'));
 
 export function App() {
   const { route, navigate } = useHashRouter();
   const [theme, setTheme] = useState<'light' | 'dark'>(() => storage.getTheme());
   const [toast, setToast] = useState<string | null>(null);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     document.documentElement.dataset.theme = theme;
     storage.setTheme(theme);
   }, [theme]);
@@ -45,12 +46,16 @@ export function App() {
       )}
 
       {route.page === 'paper' && (
-        <PaperShowcasePage
-          paperId={route.id}
-          theme={theme}
-          onNavigate={navigate}
-          onNotify={notify}
-        />
+        <Suspense fallback={<div className="empty-state">正在打开论文…</div>}>
+          <PaperShowcasePage
+            key={route.id}
+            paperId={route.id}
+            read={route.read}
+            theme={theme}
+            onNavigate={navigate}
+            onNotify={notify}
+          />
+        </Suspense>
       )}
 
       {toast && (

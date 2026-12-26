@@ -24,11 +24,12 @@ export const storage = {
 export function formatBibTeX(paper: Paper): string {
   const key = paper.id.replace(/[^a-zA-Z0-9]/g, '');
   const authors = paper.authors.join(' and ');
-  const isArxiv = !paper.id.startsWith('W');
+  const isArxiv = /^\d{4}\.\d{4,5}/.test(paper.id);
   return `@article{paperlens${key},
   title   = {${paper.title}},
   author  = {${authors}},
   year    = {${paper.year}},
-  journal = {${paper.venue}}${isArxiv ? `,\n  eprint  = {${paper.id}},\n  archivePrefix = {arXiv}` : ''}
+  journal = {${paper.venue}}${paper.doi ? `,
+  doi     = {${paper.doi}}` : ''}${isArxiv ? `,\n  eprint  = {${paper.id}},\n  archivePrefix = {arXiv}` : ''}
 }`;
 }

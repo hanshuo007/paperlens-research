@@ -1,616 +1,485 @@
-import { HelpCircle, LocateFixed, Minus, Plus } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { CircleHelp, Focus, Minus, Pause, Play, Plus, X } from 'lucide-react';
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useGraphCamera } from '../../hooks/useGraphCamera';
 import type { Paper } from '../../types/paper';
-import type { StarGraphEdge, StarLinkNode } from '../../utils/search';
+import { buildStarGraphEdges, type StarLinkNode } from '../../utils/search';
+import { surname } from './AtlasPlate';
+import { edgePath, graphFrame, layoutGraph, type Layout, type Positions } from './graphLayout';
 
 interface StarConstellationProps {
   origin: Paper;
   nodes: StarLinkNode[];
-  edges: StarGraphEdge[];
-  theme: 'light' | 'dark';
-  loading?: boolean;
+  layout: Layout;
+  loading: boolean;
   selectedId: string;
   hoveredId: string | null;
+  focusRequest: { id: string } | null;
   onSelect: (id: string) => void;
   onHover: (id: string | null) => void;
   onPivot: (id: string) => void;
 }
 
-interface Pos {
-  x: number;
-  y: number;
-}
-
-const LIGHT_STOPS = [
-  [229, 232, 237], // #e5e8ed mist silver
-  [196, 203, 214], // #c4cbd6
-  [143, 153, 168], // #8f99a8
-  [77, 86, 102],   // #4d5666
-  [24, 28, 36],    // #181c24 graphite
-];
-
-const DARK_STOPS = [
-  [43, 49, 61],    // #2b313d
-  [75, 85, 102],   // #4b5566
-  [126, 138, 158], // #7e8a9e
-  [184, 194, 209], // #b8c2d1
-  [242, 245, 249], // #f2f5f9
-];
-
-function lerpRgbTuple(t: number, theme: 'light' | 'dark'): [number, number, number] {
-  const stops = theme === 'dark' ? DARK_STOPS : LIGHT_STOPS;
-  const clamped = Math.max(0, Math.min(1, t));
-  const scaled = clamped * (stops.length - 1);
-  const idx = Math.min(stops.length - 2, Math.floor(scaled));
-  const local = scaled - idx;
-  const a = stops[idx];
-  const b = stops[idx + 1];
-  return [
-    Math.round(a[0] + (b[0] - a[0]) * local),
-    Math.round(a[1] + (b[1] - a[1]) * local),
-    Math.round(a[2] + (b[2] - a[2]) * local),
-  ];
-}
-
-function rgbCss(c: [number, number, number]): string {
-  return `rgb(${c[0]}, ${c[1]}, ${c[2]})`;
-}
-
-function curvedEdgePath(x1: number, y1: number, x2: number, y2: number, flip: number): string {
-  const mx = (x1 + x2) / 2;
-  const my = (y1 + y2) / 2;
-  const dx = x2 - x1;
-  const dy = y2 - y1;
-  const len = Math.sqrt(dx * dx + dy * dy) || 1;
-  const offset = Math.min(20, len * 0.075) * flip;
-  const cx = mx - (dy / len) * offset;
-  const cy = my + (dx / len) * offset;
-  return `M ${x1.toFixed(1)} ${y1.toFixed(1)} Q ${cx.toFixed(1)} ${cy.toFixed(1)} ${x2.toFixed(1)} ${y2.toFixed(1)}`;
-}
-
-function hashStr(str: string): number {
-  let h = 2166136261;
-  for (let i = 0; i < str.length; i++) {
-    h ^= str.charCodeAt(i);
-    h = Math.imul(h, 16777619);
-  }
-  return (h >>> 0) / 4294967295;
-}
-
-function nodeRadius(cites: number, isOrigin: boolean): number {
-  if (isOrigin) return 24;
-  const r = 9 + Math.log10(Math.max(10, cites + 10)) * 2.9;
-  return Math.max(11, Math.min(23, r));
-}
-
-function firstAuthorShort(authors: string[]): string {
-  const first = authors[0] || 'Anon';
-  const parts = first.trim().split(/\s+/);
-  const last = parts[parts.length - 1] || first;
-  return last.length > 14 ? `${last.slice(0, 12)}…` : last;
-}
-
-function shortPaperLabel(title: string, max = 18): string {
-  const base = title.split(':')[0].split('(')[0].trim();
-  return base.length > max ? `${base.slice(0, max - 1)}…` : base;
-}
-
-const WORLD_W = 860;
-const WORLD_H = 620;
-const CX = WORLD_W / 2;
-const CY = WORLD_H / 2;
-
-function computeForceLayout(
-  origin: Paper,
-  satellites: StarLinkNode[],
-  edges: StarGraphEdge[]
-): Record<string, Pos> {
-  const all = [
-    { id: origin.id, r: nodeRadius(origin.cites, true), isOrigin: true },
-    ...satellites.map((n) => ({ id: n.id, r: nodeRadius(n.paper.cites, false), isOrigin: false })),
-  ];
-  const idxById = new Map(all.map((a, i) => [a.id, i]));
-  const N = all.length;
-
-  const px = new Float64Array(N);
-  const py = new Float64Array(N);
-  const vx = new Float64Array(N);
-  const vy = new Float64Array(N);
-
-  // Deterministic circular/golden-angle seed
-  const satCount = Math.max(1, satellites.length);
-  all.forEach((item, i) => {
-    if (item.isOrigin) {
-      px[i] = CX;
-      py[i] = CY;
-    } else {
-      const satIdx = i - 1;
-      const angle = (satIdx / satCount) * Math.PI * 2 - Math.PI / 2 + (hashStr(item.id) - 0.5) * 0.25;
-      const dist = 135 + hashStr(item.id + '_d') * 115;
-      px[i] = CX + Math.cos(angle) * dist;
-      py[i] = CY + Math.sin(angle) * dist;
+// Tween world coordinates so paths follow the nodes throughout a layout change.
+function useMotion(target: Positions) {
+  const [points, setPoints] = useState(target);
+  const last = useRef(target);
+  useLayoutEffect(() => {
+    const from = last.current;
+    if (
+      from === target ||
+      Object.values(from)[0]?.x === 0 ||
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    ) {
+      last.current = target;
+      setPoints(target);
+      return;
     }
-  });
-
-  const edgePairs = edges
-    .map((e) => ({
-      u: idxById.get(e.source) ?? -1,
-      v: idxById.get(e.target) ?? -1,
-      w: e.weight,
-      kind: e.kind,
-    }))
-    .filter((e) => e.u >= 0 && e.v >= 0);
-
-  // 180 synchronous force-directed iterations
-  for (let step = 0; step < 180; step++) {
-    const temp = 1 - step / 210;
-
-    // Pairwise Coulomb repulsion
-    for (let i = 0; i < N; i++) {
-      for (let j = i + 1; j < N; j++) {
-        let dx = px[j] - px[i];
-        let dy = py[j] - py[i];
-        let dist2 = dx * dx + dy * dy;
-        if (dist2 < 1) {
-          dx = 1;
-          dy = 0.5;
-          dist2 = 1.25;
-        }
-        const dist = Math.sqrt(dist2);
-        const rep = (16500 / dist2) * temp;
-        const fx = (dx / dist) * rep;
-        const fy = (dy / dist) * rep;
-        vx[i] -= fx;
-        vy[i] -= fy;
-        vx[j] += fx;
-        vy[j] += fy;
+    const start = performance.now();
+    let frame = 0;
+    function step(now: number) {
+      const progress = Math.min(1, Math.max(0, (now - start) / 480));
+      const t = 1 - (1 - progress) ** 3;
+      const result: Positions = {};
+      for (const [id, b] of Object.entries(target)) {
+        const a = from[id] || b;
+        result[id] = { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t };
       }
+      last.current = result;
+      setPoints(result);
+      if (progress < 1) frame = requestAnimationFrame(step);
     }
-
-    // Spring attraction along edges
-    for (const e of edgePairs) {
-      const dx = px[e.v] - px[e.u];
-      const dy = py[e.v] - py[e.u];
-      const dist = Math.sqrt(dx * dx + dy * dy) || 1;
-      const ideal = e.kind === 'origin' ? 145 + (1 - e.w) * 135 : 125 + (1 - e.w) * 90;
-      const k = e.kind === 'origin' ? 0.032 : 0.018;
-      const force = (dist - ideal) * k * (0.6 + e.w * 0.6);
-      const fx = (dx / dist) * force;
-      const fy = (dy / dist) * force;
-      vx[e.u] += fx;
-      vy[e.u] += fy;
-      vx[e.v] -= fx;
-      vy[e.v] -= fy;
-    }
-
-    // Gentle centering gravity (pin origin softly toward center)
-    for (let i = 0; i < N; i++) {
-      const g = all[i].isOrigin ? 0.14 : 0.018;
-      vx[i] += (CX - px[i]) * g;
-      vy[i] += (CY - py[i]) * g;
-
-      // Apply damped velocity
-      vx[i] *= 0.72;
-      vy[i] *= 0.72;
-      const mag = Math.sqrt(vx[i] * vx[i] + vy[i] * vy[i]);
-      const cap = 28;
-      if (mag > cap) {
-        vx[i] = (vx[i] / mag) * cap;
-        vy[i] = (vy[i] / mag) * cap;
-      }
-      px[i] += vx[i];
-      py[i] += vy[i];
-    }
-
-    // Elliptical collision separation accounting for label clearance beneath each node
-    for (let pass = 0; pass < 3; pass++) {
-      for (let i = 0; i < N; i++) {
-        for (let j = i + 1; j < N; j++) {
-          const originPad = all[i].isOrigin || all[j].isOrigin ? 18 : 0;
-          const minX = all[i].r + all[j].r + 58 + originPad;
-          const minY = all[i].r + all[j].r + 42 + originPad;
-          const dx = px[j] - px[i];
-          const dy = py[j] - py[i];
-          const nx = dx / minX;
-          const ny = dy / minY;
-          const d2 = nx * nx + ny * ny;
-          if (d2 < 1) {
-            const d = Math.sqrt(d2) || 0.01;
-            const push = (1 - d) * 0.55;
-            const ox = (nx / d) * push * minX;
-            const oy = (ny / d) * push * minY;
-            if (!all[i].isOrigin) {
-              px[i] -= ox * 0.5;
-              py[i] -= oy * 0.5;
-            }
-            if (!all[j].isOrigin) {
-              px[j] += ox * 0.5;
-              py[j] += oy * 0.5;
-            }
-          }
-        }
-      }
-    }
-  }
-
-  // Clamp softly inside wide bounds so labels never clip off the fitted viewport
-  const result: Record<string, Pos> = {};
-  all.forEach((item, i) => {
-    result[item.id] = {
-      x: Math.round(px[i] * 10) / 10,
-      y: Math.round(py[i] * 10) / 10,
-    };
-  });
-  return result;
+    frame = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(frame);
+  }, [target]);
+  return points;
 }
+
+const Graticule = memo(function Graticule({ width, height }: { width: number; height: number }) {
+  const { cx, cy, rx, ry } = graphFrame(width, height);
+  return (
+    <g transform={`translate(${cx} ${cy})`} className="sg-grid" aria-hidden>
+      <path d={`M${-cx} 0H${cx} M0 ${-cy}V${height - cy}`} strokeDasharray="4 8" />
+      {[0.25, 0.51, 0.75, 1].map((s, i) => (
+        <ellipse key={s} rx={rx * s} ry={ry * s} strokeDasharray={i % 2 ? undefined : '2 5'} />
+      ))}
+      {Array.from({ length: 180 }, (_, i) => {
+        const a = (i * Math.PI) / 90;
+        const d = i % 5 ? 4 : 9;
+        return (
+          <line
+            key={i}
+            x1={rx * Math.cos(a)}
+            y1={ry * Math.sin(a)}
+            x2={(rx + d) * Math.cos(a)}
+            y2={(ry + d) * Math.sin(a)}
+          />
+        );
+      })}
+    </g>
+  );
+});
 
 export function StarConstellation({
   origin,
   nodes,
-  edges,
-  theme,
-  loading = false,
+  layout,
+  loading,
   selectedId,
   hoveredId,
+  focusRequest,
   onSelect,
   onHover,
   onPivot,
 }: StarConstellationProps) {
-  const [positions, setPositions] = useState<Record<string, Pos>>(() =>
-    computeForceLayout(origin, nodes, edges)
-  );
-  const [pan, setPan] = useState<Pos>({ x: 0, y: 0 });
-  const [zoom, setZoom] = useState(1);
-  const [showHelp, setShowHelp] = useState(false);
-
-  const svgRef = useRef<SVGSVGElement>(null);
-  const dragStateRef = useRef<{
-    mode: 'node' | 'pan';
-    id?: string;
-    startClientX: number;
-    startClientY: number;
-    startPan: Pos;
-    moved: boolean;
-  } | null>(null);
-
-  // Re-run deterministic layout when origin or satellite set changes
-  const layoutKey = `${origin.id}|${nodes.map((n) => n.id).join(',')}`;
+  const [size, setSize] = useState({ width: 0, height: 0 });
+  const { width, height } = size;
+  const [help, setHelp] = useState(false);
+  const [pointed, setPointed] = useState<string | null>(null);
+  const papers = useMemo(() => [origin, ...nodes.map((n) => n.paper)], [origin, nodes]);
+  const edges = useMemo(() => buildStarGraphEdges(origin, nodes), [origin, nodes]);
+  const years = useMemo(() => [...new Set(papers.map((p) => p.year))].sort((a, b) => a - b), [papers]);
+  const [cursor, setCursor] = useState<number | null>(null);
+  const [playing, setPlaying] = useState(false);
+  const yearIndex = cursor ?? years.length - 1;
+  const until = years[yearIndex] || years.at(-1)!;
+  const later = new Set(papers.filter((p) => p.year > until).map((p) => p.id));
+  const canPlay = layout === 'time' && years.length > 1;
+  function endPlayback() {
+    setPlaying(false);
+    setCursor(null);
+  }
+  useEffect(endPlayback, [layout, years, focusRequest]);
   useEffect(() => {
-    setPositions(computeForceLayout(origin, nodes, edges));
-    setPan({ x: 0, y: 0 });
-    setZoom(1);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [layoutKey]);
-
-  const yearBounds = useMemo(() => {
-    const years = [origin.year, ...nodes.map((n) => n.paper.year)].filter((y) => y > 1800);
-    const minY = years.length ? Math.min(...years) : 2015;
-    const maxY = years.length ? Math.max(...years) : 2026;
-    return { min: minY, max: maxY === minY ? minY + 1 : maxY };
-  }, [origin.year, nodes]);
-
-  // Compute fitted viewBox from current node bounding box
-  const baseBox = useMemo(() => {
-    const pts = Object.values(positions);
-    if (!pts.length) return { x: 0, y: 0, w: WORLD_W, h: WORLD_H };
-    let minX = Infinity;
-    let maxX = -Infinity;
-    let minY = Infinity;
-    let maxY = -Infinity;
-    pts.forEach((p) => {
-      if (p.x < minX) minX = p.x;
-      if (p.x > maxX) maxX = p.x;
-      if (p.y < minY) minY = p.y;
-      if (p.y > maxY) maxY = p.y;
-    });
-    const padX = 110;
-    const padTop = 76;
-    const padBottom = 118;
-    return {
-      x: minX - padX,
-      y: minY - padTop,
-      w: Math.max(540, maxX - minX + padX * 2),
-      h: Math.max(420, maxY - minY + padTop + padBottom),
-    };
-  }, [positions]);
-
-  const activeId = hoveredId || selectedId || origin.id;
-
-  const connectedToActive = useMemo(() => {
-    const set = new Set<string>([activeId]);
-    edges.forEach((e) => {
-      if (e.source === activeId) set.add(e.target);
-      if (e.target === activeId) set.add(e.source);
-    });
-    return set;
-  }, [edges, activeId]);
-
-  const viewBox = useMemo(() => {
-    const vbW = baseBox.w / zoom;
-    const vbH = baseBox.h / zoom;
-    const cx = baseBox.x + baseBox.w / 2 + pan.x;
-    const cy = baseBox.y + baseBox.h / 2 + pan.y;
-    return { x: cx - vbW / 2, y: cy - vbH / 2, w: vbW, h: vbH };
-  }, [baseBox, zoom, pan]);
-
-  const clientToWorld = (clientX: number, clientY: number): Pos => {
-    const svg = svgRef.current;
-    if (!svg) return { x: CX, y: CY };
-    const rect = svg.getBoundingClientRect();
-    const scale = Math.max(viewBox.w / rect.width, viewBox.h / rect.height);
-    const drawnW = rect.width * scale;
-    const drawnH = rect.height * scale;
-    const ox = viewBox.x - (drawnW - viewBox.w) / 2;
-    const oy = viewBox.y - (drawnH - viewBox.h) / 2;
-    return {
-      x: ox + (clientX - rect.left) * scale,
-      y: oy + (clientY - rect.top) * scale,
-    };
-  };
-
-  const handlePointerMove = (e: React.PointerEvent<SVGSVGElement>) => {
-    const st = dragStateRef.current;
-    if (!st) return;
-    const dxPx = e.clientX - st.startClientX;
-    const dyPx = e.clientY - st.startClientY;
-    if (Math.abs(dxPx) > 2 || Math.abs(dyPx) > 2) st.moved = true;
-
-    if (st.mode === 'node' && st.id) {
-      const pt = clientToWorld(e.clientX, e.clientY);
-      const id = st.id;
-      setPositions((prev) => ({ ...prev, [id]: { x: pt.x, y: pt.y } }));
-    } else if (st.mode === 'pan') {
-      const svg = svgRef.current;
-      if (!svg) return;
-      const rect = svg.getBoundingClientRect();
-      const scale = Math.max(viewBox.w / rect.width, viewBox.h / rect.height);
-      setPan({
-        x: st.startPan.x - dxPx * scale,
-        y: st.startPan.y - dyPx * scale,
-      });
+    if (!playing) return;
+    if (yearIndex >= years.length - 1) {
+      setPlaying(false);
+      return;
     }
-  };
+    const timer = window.setTimeout(() => setCursor(yearIndex + 1), 1050);
+    return () => window.clearTimeout(timer);
+  }, [yearIndex, playing, years]);
+  const minYear = Math.min(...years);
+  const maxYear = Math.max(...years);
+  const { svgRef, handlers, camera, offsets, dragging, zoomBy, restoreScale, reset, focusAt } =
+    useGraphCamera({
+      resetKey: [width, height, layout, ...papers.map((p) => p.id)].join('|'),
+      onSelect: (id) => {
+        if (later.has(id)) endPlayback();
+        else setPlaying(false);
+        onSelect(id);
+      },
+      onPivot,
+      onClear: () => {
+        setHelp(false);
+        onSelect(origin.id);
+      },
+    });
 
-  const handlePointerUp = () => {
-    dragStateRef.current = null;
-  };
+  useLayoutEffect(() => {
+    const svg = svgRef.current!;
+    const observe = () => setSize({ width: svg.clientWidth, height: svg.clientHeight });
+    observe();
+    const observer = new ResizeObserver(observe);
+    observer.observe(svg);
+    return () => observer.disconnect();
+  }, [svgRef]);
 
-  const handleWheel = (e: React.WheelEvent<SVGSVGElement>) => {
-    e.preventDefault();
-    const factor = e.deltaY > 0 ? 0.9 : 1.11;
-    setZoom((z) => Math.max(0.55, Math.min(2.2, z * factor)));
-  };
-
-  const resetView = () => {
-    setPan({ x: 0, y: 0 });
-    setZoom(1);
-    setPositions(computeForceLayout(origin, nodes, edges));
-  };
-
-  const allRenderNodes = useMemo(
-    () => [
-      { id: origin.id, paper: origin, isOrigin: true, nodeMeta: null as StarLinkNode | null },
-      ...nodes.map((n) => ({ id: n.id, paper: n.paper, isOrigin: false, nodeMeta: n })),
-    ],
-    [origin, nodes]
+  const target = useMemo(
+    () => layoutGraph(origin, nodes, layout, width, height),
+    [origin, nodes, layout, width, height]
   );
+  const positions = useMotion(target);
+  const lastFocus = useRef(focusRequest);
+  useLayoutEffect(() => {
+    if (!focusRequest || focusRequest === lastFocus.current) return;
+    lastFocus.current = focusRequest;
+    const p = target[focusRequest.id];
+    const d = offsets[focusRequest.id];
+    if (p) focusAt(p.x + (d?.x || 0), p.y + (d?.y || 0), Math.max(1, camera.k));
+  }, [focusRequest, focusAt, camera.k, target, offsets]);
 
-  const legendGrad =
-    theme === 'dark'
-      ? 'linear-gradient(90deg, #2b313d 0%, #4b5566 25%, #7e8a9e 50%, #b8c2d1 75%, #f2f5f9 100%)'
-      : 'linear-gradient(90deg, #e5e8ed 0%, #c4cbd6 25%, #8f99a8 50%, #4d5666 75%, #181c24 100%)';
+  const active = dragging ? selectedId : hoveredId || selectedId;
+  const inspect = active !== origin.id && !later.has(active) && !playing;
+  const nearby = new Set([active]);
+  for (const edge of edges) {
+    if (edge.source === active) nearby.add(edge.target);
+    if (edge.target === active) nearby.add(edge.source);
+  }
+  const { narrow } = graphFrame(width, height);
+  const { k } = camera;
+  const points: Positions = {};
+  for (const p of papers) {
+    const q = positions[p.id] || target[p.id];
+    const d = offsets[p.id];
+    points[p.id] = { x: camera.x + k * (q.x + (d?.x || 0)), y: camera.y + k * (q.y + (d?.y || 0)) };
+  }
 
-  const hasFocusDim = Boolean(hoveredId) || (selectedId !== origin.id);
+  const maxCites = Math.max(1, ...papers.map((q) => q.cites));
+  const radius = (p: Paper) => {
+    const size = p.id === origin.id ? 26 : 7 + 15 * Math.pow(p.cites / maxCites, 0.32);
+    return size * (height < 280 ? 0.62 : narrow ? 0.73 : 1) * Math.sqrt(k);
+  };
+  const peek =
+    !dragging &&
+    pointed &&
+    !later.has(pointed) &&
+    pointed === hoveredId &&
+    nodes.find((n) => n.id === pointed);
+  const anchor = peek && points[peek.id];
+  // Place labels in screen space so they stay crisp, including at high zoom.
+  const occupied = papers.map((p) => {
+    const r = radius(p) + 4;
+    const { x, y } = points[p.id];
+    return { x, y, w: r, h: r };
+  });
+  const priority = (id: string) => (id === active ? 3 : id === origin.id ? 2 : id === selectedId ? 1 : 0);
+  const ordered = papers.slice().sort((a, b) => priority(b.id) - priority(a.id));
+  const labels = new Map<string, { x: number; y: number; name: string; year: boolean }>();
+  for (const p of ordered) {
+    const { x, y } = points[p.id];
+    if (x < 0 || y < 0 || x > width || y > height) continue;
+    const r = radius(p) + (p.id === origin.id ? 10 : 4);
+    const name = surname(p);
+    const year = (!narrow && height >= 280) || layout === 'time' || k > 1.25 || p.id === origin.id;
+    const text = narrow && name.length > 10 && k <= 1.25 ? name.slice(0, 9) + '…' : name;
+    const w = text.length * (narrow ? 3.6 : 4.1) + (year ? 22 : 4);
+    const tx = Math.max(w + 3, Math.min(width - w - 3, x));
+    const d = r + 13;
+    const options = [
+      [tx, y + d],
+      [tx, y - d],
+      [x + r + w + 3, y],
+      [x - r - w - 3, y],
+    ];
+    for (const [lx, ly] of options) {
+      if (lx < w || lx > width - w || ly < 10 || ly > height - 10) continue;
+      if (occupied.some((o) => Math.abs(o.x - lx) < w + o.w && Math.abs(o.y - ly) < 10 + o.h)) continue;
+      occupied.push({ x: lx, y: ly, w, h: 10 });
+      labels.set(p.id, { x: lx, y: ly, name: text, year });
+      break;
+    }
+  }
 
+  function hover(id: string | null) {
+    setPointed(id);
+    onHover(id);
+  }
   return (
-    <div className="sg-canvas-wrap">
-      {loading && (
-        <div className="sg-loading-pill">正在构建真实学术关系星图…</div>
-      )}
-
-      <svg
-        ref={svgRef}
-        className="sg-svg"
-        viewBox={`${viewBox.x} ${viewBox.y} ${viewBox.w} ${viewBox.h}`}
-        preserveAspectRatio="xMidYMid meet"
-        onPointerDown={(e) => {
-          dragStateRef.current = {
-            mode: 'pan',
-            startClientX: e.clientX,
-            startClientY: e.clientY,
-            startPan: pan,
-            moved: false,
-          };
-        }}
-        onPointerMove={handlePointerMove}
-        onPointerUp={handlePointerUp}
-        onPointerLeave={() => {
-          handlePointerUp();
-          onHover(null);
-        }}
-        onWheel={handleWheel}
-        aria-label="论文力导向关联星图"
-      >
-        {/* Curved organic similarity & citation edges */}
-        <g className="sg-edges">
-          {edges.map((e, i) => {
-            const pa = positions[e.source];
-            const pb = positions[e.target];
-            if (!pa || !pb) return null;
-            const isIncident = e.source === activeId || e.target === activeId;
-            const strokeColor = isIncident
-              ? 'var(--brand)'
-              : 'var(--stroke-strong)';
-            const baseOp = e.kind === 'origin' ? 0.56 : 0.36;
-            const op = hasFocusDim ? (isIncident ? 0.88 : 0.1) : baseOp + e.weight * 0.16;
-            const width = isIncident ? 1.8 + e.weight * 1.1 : 0.9 + e.weight * 1.05;
-            return (
-              <path
-                key={`${e.source}-${e.target}-${i}`}
-                d={curvedEdgePath(pa.x, pa.y, pb.x, pb.y, i % 2 === 0 ? 1 : -1)}
-                fill="none"
-                stroke={strokeColor}
-                strokeWidth={width}
-                strokeOpacity={op}
-                strokeLinecap="round"
-                style={{ transition: 'stroke-opacity 0.16s, stroke 0.16s' }}
-              />
-            );
-          })}
-        </g>
-
-        {/* Nodes & readable halo labels */}
-        <g className="sg-nodes">
-          {allRenderNodes.map(({ id, paper, isOrigin }) => {
-            const p = positions[id];
-            if (!p) return null;
-            const r = nodeRadius(paper.cites, isOrigin);
-            const t = (paper.year - yearBounds.min) / (yearBounds.max - yearBounds.min);
-            const fill = rgbCss(lerpRgbTuple(t, theme));
-            const isSelected = selectedId === id;
-            const isHovered = hoveredId === id;
-            const isNeighbor = connectedToActive.has(id);
-            const opacity = hasFocusDim ? (isSelected || isHovered || isNeighbor ? 1 : 0.22) : 1;
-
-            return (
-              <g
-                key={id}
-                className="sg-node"
-                style={{ opacity, transition: 'opacity 0.18s ease' }}
-                onPointerDown={(e) => {
-                  e.stopPropagation();
-                  (e.currentTarget as SVGGElement).setPointerCapture?.(e.pointerId);
-                  dragStateRef.current = {
-                    mode: 'node',
-                    id,
-                    startClientX: e.clientX,
-                    startClientY: e.clientY,
-                    startPan: pan,
-                    moved: false,
-                  };
-                  onSelect(id);
-                }}
-                onMouseEnter={() => onHover(id)}
-                onMouseLeave={() => onHover(null)}
-                onDoubleClick={(e) => {
-                  e.stopPropagation();
-                  if (!isOrigin) onPivot(id);
-                }}
-              >
-                {/* Minimal double ring on Origin */}
-                {isOrigin && (
-                  <circle cx={p.x} cy={p.y} r={r + 5.5} fill="none" stroke="var(--ink)" strokeOpacity="0.45" strokeWidth="1.5" />
+    <div
+      className="sg-pane"
+      onKeyDown={(e) => {
+        if (e.key === 'Escape') {
+          if (help) e.stopPropagation();
+          setHelp(false);
+          hover(null);
+          endPlayback();
+        }
+        if (e.key === '+' || e.key === '=') zoomBy(1.3);
+        if (e.key === '-') zoomBy(1 / 1.3);
+        if (e.key === '0') {
+          reset();
+          endPlayback();
+        }
+      }}
+    >
+      <div className="sg-stage">
+        <svg
+          ref={svgRef}
+          className={`sg-svg ${dragging ? 'is-dragging' : ''}`}
+          {...handlers}
+          onPointerLeave={() => hover(null)}
+          aria-label={layout === 'time' ? '按发表年份排序的论文' : '论文关系星图'}
+        >
+          {width > 0 && (
+            <>
+              <g transform={`translate(${camera.x} ${camera.y}) scale(${k})`}>
+                {layout === 'orbit' ? (
+                  <Graticule width={width} height={height} />
+                ) : (
+                  <g className="sg-grid">
+                    {papers.map((p) => {
+                      const { x, y } = positions[p.id] || target[p.id];
+                      return narrow ? (
+                        <path key={p.id} d={`M0 ${y}H${width}`} strokeDasharray="2 5" />
+                      ) : (
+                        <path key={p.id} d={`M${x} 0V${height}`} strokeDasharray="2 5" />
+                      );
+                    })}
+                  </g>
                 )}
-                {/* Selection ring */}
-                {(isSelected || isHovered) && !isOrigin && (
-                  <circle
-                    cx={p.x}
-                    cy={p.y}
-                    r={r + 4.5}
-                    fill="none"
-                    stroke="var(--ink)"
-                    strokeWidth="1.6"
-                  />
-                )}
-                <circle
-                  cx={p.x}
-                  cy={p.y}
-                  r={r}
-                  fill={fill}
-                  stroke="var(--bg)"
-                  strokeWidth="2"
-                />
-                {/* Crisp white-haloed node label */}
-                <text
-                  x={p.x}
-                  y={p.y + r + 13}
-                  textAnchor="middle"
-                  className={`sg-label-main ${isOrigin ? 'is-origin' : ''} ${isSelected || isHovered ? 'is-active' : ''}`}
-                >
-                  {isOrigin
-                    ? shortPaperLabel(paper.title, 20)
-                    : `${firstAuthorShort(paper.authors)}, ${paper.year}`}
-                </text>
-                <text
-                  x={p.x}
-                  y={p.y + r + 25}
-                  textAnchor="middle"
-                  className="sg-label-sub"
-                >
-                  {isOrigin
-                    ? `中心 · ${paper.year}`
-                    : shortPaperLabel(paper.title, 16)}
-                </text>
               </g>
-            );
-          })}
-        </g>
-      </svg>
-
-      {/* Bottom-Left Floating Circular Map Controls (Connected Papers style) */}
-      <div className="sg-controls-bl">
-        <button
-          type="button"
-          className={`sg-circle-btn ${showHelp ? 'is-active' : ''}`}
-          onClick={() => setShowHelp((v) => !v)}
-          aria-label="星图操作说明"
-          title="操作说明"
-        >
-          <HelpCircle size={15} />
-        </button>
-        <button
-          type="button"
-          className="sg-circle-btn"
-          onClick={resetView}
-          aria-label="重置视图居中"
-          title="居中重置"
-        >
-          <LocateFixed size={15} />
-        </button>
-        <button
-          type="button"
-          className="sg-circle-btn"
-          onClick={() => setZoom((z) => Math.min(2.2, z * 1.2))}
-          aria-label="放大"
-          title="放大"
-        >
-          <Plus size={15} />
-        </button>
-        <button
-          type="button"
-          className="sg-circle-btn"
-          onClick={() => setZoom((z) => Math.max(0.55, z * 0.84))}
-          aria-label="缩小"
-          title="缩小"
-        >
-          <Minus size={15} />
-        </button>
+              <g className="sg-edges" fill="none">
+                {edges.map((e, i) => {
+                  const incident = e.source === active || e.target === active;
+                  const primary = e.kind === 'origin';
+                  return (
+                    <path
+                      key={e.source + e.target}
+                      d={edgePath(
+                        points[e.source],
+                        points[e.target],
+                        (i % 2 ? -1 : 1) * (primary ? 0.07 : 0.16)
+                      )}
+                      stroke={incident ? 'var(--brand)' : 'var(--ink-secondary)'}
+                      strokeWidth={inspect && incident ? 1.9 : 0.65 + e.weight * 0.65}
+                      strokeOpacity={
+                        later.has(e.source) || later.has(e.target)
+                          ? 0.035
+                          : inspect
+                            ? incident
+                              ? 0.95
+                              : 0.082
+                            : primary
+                              ? 0.52
+                              : 0.28
+                      }
+                      strokeDasharray={e.weight < 0.6 ? '4 4' : undefined}
+                    />
+                  );
+                })}
+              </g>
+              {papers.map((p) => {
+                const { x, y } = points[p.id];
+                const r = radius(p);
+                const isOrigin = p.id === origin.id;
+                const isSelected = p.id === selectedId;
+                const isActive = p.id === active;
+                const yearIndex = Math.round(((p.year - minYear) / (maxYear - minYear || 1)) * 4);
+                const label = labels.get(p.id);
+                return (
+                  <g
+                    key={p.id}
+                    data-node-id={p.id}
+                    role="button"
+                    aria-pressed={isSelected}
+                    aria-label={`${p.title}，${p.year}`}
+                    tabIndex={0}
+                    className={`sg-node ${isOrigin ? 'is-origin' : ''} ${isActive || isSelected ? 'is-active' : ''}`}
+                    opacity={later.has(p.id) ? 0.12 : inspect && !nearby.has(p.id) && !isSelected ? 0.34 : 1}
+                    onPointerEnter={(e) => {
+                      if (e.pointerType === 'mouse' && !dragging) hover(p.id);
+                    }}
+                    onPointerLeave={(e) => {
+                      if (e.pointerType === 'mouse') hover(null);
+                    }}
+                    onFocus={(e) => {
+                      if (e.currentTarget.matches(':focus-visible')) {
+                        hover(p.id);
+                        if (x < 24 || x > width - 24 || y < 24 || y > height - 24)
+                          focusAt((x - camera.x) / k, (y - camera.y) / k);
+                      }
+                    }}
+                    onBlur={() => hover(null)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        endPlayback();
+                        if (e.shiftKey) onPivot(p.id);
+                        else onSelect(p.id);
+                      }
+                    }}
+                  >
+                    <g transform={`translate(${x} ${y})`}>
+                      <circle r={Math.max(22, r + 7)} fill="transparent" />
+                      {isOrigin && (
+                        <circle r={r + 10} fill="none" stroke="var(--brand)" strokeDasharray="1.5 3" />
+                      )}
+                      <circle
+                        className="sg-ring"
+                        r={r + 4}
+                        stroke="var(--brand)"
+                        strokeWidth={isSelected ? 1.75 : 1}
+                        strokeOpacity={isSelected || isActive || isOrigin ? 1 : 0}
+                        fill="var(--bg)"
+                      />
+                      <circle r={r} fill={isOrigin ? 'var(--brand)' : `var(--graph-y${yearIndex})`} />
+                      {isOrigin && <circle r={r * 0.17} fill="var(--bg)" />}
+                    </g>
+                    {label && (
+                      <text x={label.x} y={label.y + 4} textAnchor="middle">
+                        {label.name}
+                        {label.year && <tspan dx="5">{p.year}</tspan>}
+                      </text>
+                    )}
+                  </g>
+                );
+              })}
+            </>
+          )}
+        </svg>
+        {loading && (
+          <div className="sg-status" role="status">
+            正在查找关联文献…
+          </div>
+        )}
+        {!loading && !nodes.length && <div className="sg-status">暂未找到关联文献</div>}
+        {peek && anchor && !narrow && (
+          <div
+            className="sg-preview"
+            style={{
+              left: Math.min(width - 312, Math.max(12, anchor.x - 150)),
+              ...(anchor.y > height / 2 ? { bottom: height - anchor.y + 32 } : { top: anchor.y + 32 }),
+            }}
+          >
+            <strong>{peek.paper.title}</strong>
+            <span>
+              {peek.paper.year} · 被引 {peek.paper.cites.toLocaleString()}
+            </span>
+            <p>{peek.label}</p>
+          </div>
+        )}
       </div>
-
-      {showHelp && (
-        <div className="sg-help-popover">
-          <div className="sg-help-title">星图交互提示</div>
-          <ul>
-            <li><strong>单击节点 / 左侧列表</strong>：高亮关联路径并在右侧查看关联原因</li>
-            <li><strong>拖拽节点</strong>：自由调整位置，连线实时跟随</li>
-            <li><strong>拖拽空白 / 滚轮</strong>：平移与缩放星图</li>
-            <li><strong>双击卫星节点</strong>：以该论文为中心重建全新星图</li>
-          </ul>
+      {canPlay && (
+        <div className="sg-playback">
+          <button
+            title={playing ? '暂停' : '按年份播放'}
+            aria-label={playing ? '暂停' : '按年份播放'}
+            onClick={() => {
+              if (!playing && yearIndex === years.length - 1) {
+                setCursor(0);
+                onSelect(origin.id);
+              }
+              setPlaying(!playing);
+            }}
+          >
+            {playing ? <Pause size={16} /> : <Play size={16} />}
+          </button>
+          <span>{years[0]}</span>
+          <input
+            type="range"
+            aria-label="显示截至年份"
+            min={0}
+            max={years.length - 1}
+            value={yearIndex}
+            aria-valuetext={String(until)}
+            onChange={(e) => {
+              setPlaying(false);
+              setCursor(Number(e.target.value));
+            }}
+          />
+          <button className="sg-year" title="显示全部年份" onClick={endPlayback}>
+            截至 {until}
+          </button>
         </div>
       )}
-
-      {/* Bottom-Right Year Color-Ramp Legend (Exact Connected Papers Visual Encoding) */}
-      <div className="sg-legend-br" aria-label="节点颜色年份图例">
-        <div className="sg-legend-caption">
-          <span>年份渐变</span>
-          <span>面积 ∝ 引用量</span>
+      <div className="sg-footer">
+        <div className="sg-actions">
+          <button aria-label="缩小" title="缩小 (−)" onClick={() => zoomBy(1 / 1.3)}>
+            <Minus size={16} />
+          </button>
+          <button className="sg-zoom" aria-label="恢复原始比例" onClick={restoreScale}>
+            {Math.round(k * 100)}%
+          </button>
+          <button aria-label="放大" title="放大 (+)" onClick={() => zoomBy(1.3)}>
+            <Plus size={16} />
+          </button>
+          <button
+            aria-label="重置视图居中"
+            title="恢复初始布局 (0)"
+            onClick={() => {
+              reset();
+              endPlayback();
+            }}
+          >
+            <Focus size={17} />
+          </button>
+          <button aria-label="星图操作说明" aria-expanded={help} onClick={() => setHelp(!help)}>
+            <CircleHelp size={17} />
+          </button>
         </div>
-        <div className="sg-legend-bar" style={{ background: legendGrad }} />
-        <div className="sg-legend-years">
-          <span>{yearBounds.min}</span>
-          <span>{yearBounds.max}</span>
+        <div className="sg-key">
+          {layout === 'time' ? (
+            <span>按发表年份{narrow ? '从上至下' : '从左至右'}</span>
+          ) : (
+            <>
+              {minYear}
+              <i aria-hidden="true">
+                {[0, 1, 2, 3, 4].map((n) => (
+                  <b key={n} style={{ background: `var(--graph-y${n})` }} />
+                ))}
+              </i>
+              {maxYear}
+            </>
+          )}
+          <span className="sg-size">圆点越大，被引越多</span>
         </div>
       </div>
+      {help && (
+        <div className="sg-help">
+          <button aria-label="关闭说明" onClick={() => setHelp(false)}>
+            <X size={16} />
+          </button>
+          <strong>如何阅读星图</strong>
+          <p>
+            双环标记中心论文。其他圆点按被引量缩放，色阶表示发表年份。时间轴按年份排序，间距不代表时间跨度。按播放键或拖动滑块可逐年查看论文。
+          </p>
+          <p>
+            连线表示推荐阅读关系，可能来自编选、共同关键词或中间文献。虚线表示较弱的关联。连线不代表直接引用。
+          </p>
+          <p>点选查看详情，双击切换中心。拖动圆点调整布局，拖动空白处平移，滚轮或双指缩放。</p>
+          <p>键盘可用 Tab 选点，回车查看，Shift + 回车切换中心，按 0 复位。</p>
+        </div>
+      )}
     </div>
   );
 }

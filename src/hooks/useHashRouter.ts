@@ -17,7 +17,7 @@ export function parseHash(hash: string): RouteState {
   }
   if (pathPart.startsWith('paper/')) {
     const id = decodeURIComponent(pathPart.slice('paper/'.length));
-    if (id) return { page: 'paper', id };
+    if (id) return { page: 'paper', id, read: params.get('view') === 'read' };
   }
 
   return { page: 'home' };
@@ -35,15 +35,25 @@ export function buildHash(route: RouteState): string {
       return qs ? `#/explore?${qs}` : '#/explore';
     }
     case 'paper':
-      return `#/paper/${encodeURIComponent(route.id)}`;
+      return `#/paper/${encodeURIComponent(route.id)}${route.read ? '?view=read' : ''}`;
   }
+}
+
+export function goBack() {
+  if (window.history.state?.fromPaperLens) window.history.back();
+  else window.location.hash = '#/explore';
 }
 
 export function useHashRouter() {
   const [route, setRoute] = useState<RouteState>(() => parseHash(window.location.hash));
 
   useEffect(() => {
+    const markEntry = (fromPaperLens: boolean) => {
+      if (!window.history.state) window.history.replaceState({ fromPaperLens }, '');
+    };
+    markEntry(false);
     const onHashChange = () => {
+      markEntry(true);
       setRoute(parseHash(window.location.hash));
       window.scrollTo({ top: 0, behavior: 'auto' });
     };

@@ -1,9 +1,17 @@
-import { Loader2, Search, X } from 'lucide-react';
-import { useEffect, useState } from 'react';
-import { DomainBadge } from '../components/DomainBadge';
-import { OPENALEX_DISCIPLINES } from '../data/domains';
-import type { Paper, RouteState } from '../types/paper';
-import { searchOpenAlex } from '../utils/search';
+import { ArrowRight, ArrowUpRight, ChevronDown, Loader2, Search, X } from 'lucide-react';
+import { memo, useEffect, useMemo, useRef, useState } from 'react';
+import { CATALOG_PAPERS } from '../data/catalog';
+import { DOMAINS, OPENALEX_DISCIPLINES } from '../data/domains';
+import { buildHash } from '../hooks/useHashRouter';
+import type { DomainId, Paper, RouteState } from '../types/paper';
+import {
+  buildCuratedStarNodes,
+  buildStarGraphEdges,
+  filterAndSortPapers,
+  normalizeQuery,
+  searchOpenAlex,
+  type GlobalSearchResult,
+} from '../utils/search';
 
 interface ExplorePageProps {
   initialQuery: string;
@@ -12,295 +20,367 @@ interface ExplorePageProps {
   onNavigate: (route: RouteState) => void;
 }
 
-type ExploreSort = 'recommended' | 'cites' | 'newest';
+const PER_PAGE = 12;
+const START_YEARS = [2025, 2024, 2020, 2015, 2010, 2000];
+const CS_DOMAINS = new Set<DomainId>(['llm', 'nlp', 'cv', 'multimodal', 'generative', 'ml', 'rl', 'graph', 'systems']);
+const CATALOG_IDS = new Set(CATALOG_PAPERS.flatMap((p) => [p.id.toLowerCase(), p.doi?.toLowerCase()]));
 
-export function ExplorePage({
-  initialQuery,
-  initialDiscipline = 'all',
-  theme,
-  onNavigate,
-}: ExplorePageProps) {
-  const [query, setQuery] = useState(initialQuery);
-  const [disciplineId, setDisciplineId] = useState(initialDiscipline);
-  const [yearFrom, setYearFrom] = useState(1940);
-  const [openAccessOnly, setOpenAccessOnly] = useState(false);
-  const [sortBy, setSortBy] = useState<ExploreSort>('recommended');
-  const [reloadTick, setReloadTick] = useState(0);
+interface Filters {
+  query: string;
+  disciplineId: string;
+  online: boolean;
+  yearFrom: number;
+  openAccessOnly: boolean;
+  sortBy: 'recommended' | 'cites' | 'newest';
+  page: number;
+}
 
-  const [papers, setPapers] = useState<Paper[]>([]);
-  const [total, setTotal] = useState(0);
-  const [page, setPage] = useState(1);
-  const [totalPages, setTotalPages] = useState(1);
-  const [sourceName, setSourceName] = useState('Crossref');
-  const [translatedQuery, setTranslatedQuery] = useState<string | undefined>(undefined);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+function defaultOnline(query: string) {
+  const id = normalizeQuery(query);
+  return Boolean(id) && !CATALOG_IDS.has(id);
+}
+
+// Keep secondary filters on the same history entry as the query, including on reload.
+function readFilters(query: string, discipline: string): Filters {
+  const params = new URLSearchParams(window.location.hash.split('?')[1]);
+  const year = Number(params.get('year'));
+  const sort = params.get('sort');
+  const page = Number(params.get('p'));
+  const source = params.get('source');
+  return {
+    query,
+    disciplineId: OPENALEX_DISCIPLINES.some((item) => item.id === discipline) ? discipline : 'all',
+    online: source ? source === 'online' : defaultOnline(query),
+    yearFrom: START_YEARS.includes(year) ? year : 1900,
+    openAccessOnly: params.get('oa') === '1',
+    sortBy: sort === 'newest' || sort === 'cites' ? sort : 'recommended',
+    page: Number.isInteger(page) && page > 0 && page <= 100 ? page : 1,
+  };
+}
+
+function indexHash({ query, disciplineId, yearFrom, sortBy, openAccessOnly, page, online }: Filters) {
+  const [path, search] = buildHash({ page: 'explore', query, discipline: disciplineId }).split('?');
+  const params = new URLSearchParams(search);
+  if (online !== defaultOnline(query)) params.set('source', online ? 'online' : 'catalog');
+  if (yearFrom > 1900) params.set('year', String(yearFrom));
+  if (openAccessOnly) params.set('oa', '1');
+  if (sortBy !== 'recommended') params.set('sort', sortBy);
+  if (page > 1) params.set('p', String(page));
+  return params.size ? `${path}?${params}` : path;
+}
+
+function matchesDiscipline(paper: Paper, id: string) {
+  return id === 'all' || (id === 'cs' ? CS_DOMAINS.has(paper.category) : paper.category === id);
+}
+
+function useOnlineSearch({ online, query, disciplineId, yearFrom, openAccessOnly, sortBy, page }: Filters) {
+  const [result, setResult] = useState<GlobalSearchResult | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
-    setQuery(initialQuery);
-    setDisciplineId(initialDiscipline || 'all');
-    setPage(1);
-  }, [initialQuery, initialDiscipline]);
+    setResult(null);
+    setFailed(false);
+    if (!online) return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    // Batch quick filter changes and skip the extra development StrictMode mount.
+    let deadline: number;
+    const start = window.setTimeout(async () => {
+      deadline = window.setTimeout(() => {
+        controller.abort();
+        setFailed(true);
+      }, 15000);
+      try {
+        const response = await searchOpenAlex({
+          query, disciplineId, yearFrom, openAccessOnly, sortBy, page, perPage: PER_PAGE, signal,
+        });
+        if (signal.aborted) return;
+        if (response.sourceName.includes('在线源暂缓')) {
+          setFailed(true);
+          return;
+        }
+        setResult(response);
+      } catch {
+        if (!signal.aborted) setFailed(true);
+      } finally {
+        window.clearTimeout(deadline);
+      }
+    }, 150);
+    return () => {
+      window.clearTimeout(start);
+      window.clearTimeout(deadline);
+      controller.abort();
+    };
+  }, [online, query, disciplineId, yearFrom, openAccessOnly, sortBy, page, attempt]);
 
+  return { result, loading: online && !failed && !result, failed: online && failed, retry: () => setAttempt((n) => n + 1) };
+}
+
+// Preview the same relationships as the reader, entirely from the local index.
+function GraphPreview({ paper }: { paper: Paper }) {
+  const neighbors = buildCuratedStarNodes(paper).slice(0, 10);
+  if (neighbors.length === 0) return null;
+  const edges = buildStarGraphEdges(paper, neighbors);
+  const points = new Map([[paper.id, { x: 80, y: 44, r: 7 }]]);
+  neighbors.forEach((node, i) => {
+    // A golden-angle spiral gives the strongest neighbors the center.
+    const angle = paper.year + i * Math.PI * (3 - Math.sqrt(5));
+    const scale = 0.28 + 0.72 * Math.sqrt((i + 1) / neighbors.length);
+    points.set(node.id, {
+      x: 80 + Math.cos(angle) * 70 * scale,
+      y: 44 + Math.sin(angle) * 36 * scale,
+      r: 1.5 + Math.log10(node.paper.cites + 1) * 0.7,
+    });
+  });
+  return (
+    <svg className="index-preview" viewBox="0 0 160 88" aria-hidden="true">
+      {edges.map(({ source, target, kind }) => {
+        const a = points.get(source)!;
+        const b = points.get(target)!;
+        return (
+          <line
+            key={`${source}-${target}`}
+            x1={a.x} y1={a.y} x2={b.x} y2={b.y}
+            stroke="currentColor"
+            strokeOpacity={kind === 'origin' ? 0.65 : 0.4}
+          />
+        );
+      })}
+      {Array.from(points, ([id, { x, y, r }]) => (
+        <circle key={id} cx={x} cy={y} r={r}
+          fill={id === paper.id ? 'currentColor' : 'var(--bg)'}
+          stroke={id === paper.id ? 'var(--bg)' : 'currentColor'} strokeWidth="1.2" />
+      ))}
+    </svg>
+  );
+}
+
+const PaperEntry = memo(function PaperEntry({ paper, number }: { paper: Paper; number?: number }) {
+  const venue = paper.venue.replace(new RegExp(` ${paper.year}$`), '');
+  const fullText = paper.pdfUrl && /^https?:\/\//i.test(paper.pdfUrl) ? paper.pdfUrl : null;
+  return (
+    <article className="index-entry">
+      <div className="index-entry-meta">
+        <span className="index-number">{number ? String(number).padStart(2, '0') : '精选'}</span>
+        <span className="index-year">{paper.year}</span>
+        <span className="index-venue" title={venue}>{venue}</span>
+        {paper.source === 'curated' && <span>{DOMAINS[paper.category].label}</span>}
+        {paper.isOpenAccess && <span className="index-oa">开放获取</span>}
+      </div>
+      <div className="index-entry-body">
+        <h2>
+          <a href={buildHash({ page: 'paper', id: paper.id })} aria-label={`打开星图 ${paper.title}`}
+            aria-keyshortcuts="ArrowUp ArrowDown">{paper.title}</a>
+        </h2>
+        <p className="index-byline" title={paper.authors.join(', ')}>
+          {paper.authors.slice(0, 4).join(', ')}{paper.authors.length > 4 && ' 等'}
+        </p>
+        {paper.brief && !paper.brief.includes('公共学术索引，发表于') && <p className="index-abstract">{paper.brief}</p>}
+      </div>
+      <div className="index-entry-foot">
+        <span>被引 <strong>{paper.cites.toLocaleString()}</strong></span>
+        {fullText && (
+          <a href={fullText} target="_blank" rel="noreferrer">
+            {/\.pdf\b|arxiv\.org\/pdf|\?pdf=/i.test(fullText) ? 'PDF' : '原文'} <ArrowUpRight size={13} aria-hidden="true" />
+          </a>
+        )}
+      </div>
+      <div className="index-graph" aria-hidden="true">
+        {paper.source === 'curated' && <GraphPreview paper={paper} />}
+        <span>打开星图 <ArrowRight size={15} /></span>
+      </div>
+    </article>
+  );
+});
+
+export function ExplorePage({ initialQuery, initialDiscipline = 'all' }: ExplorePageProps) {
+  const filters = readFilters(initialQuery.trim(), initialDiscipline);
+  const { query, online, yearFrom, openAccessOnly, sortBy, disciplineId, page } = filters;
+  const href = (update: Partial<Filters>) => indexHash({ ...filters, page: 1, ...update });
+  const [draft, setDraft] = useState(query);
+  const input = useRef<HTMLInputElement>(null);
+  useEffect(() => setDraft(query), [query]);
   useEffect(() => {
-    const ctrl = new AbortController();
-    setLoading(true);
-    setError(null);
+    const focusSearch = (event: KeyboardEvent) => {
+      if (event.key !== '/' || event.ctrlKey || event.altKey || event.metaKey || event.isComposing) return;
+      if (event.target instanceof HTMLElement && event.target.matches('input, textarea, select, [contenteditable]')) return;
+      event.preventDefault();
+      input.current?.focus();
+      input.current?.select();
+    };
+    window.addEventListener('keydown', focusSearch);
+    return () => window.removeEventListener('keydown', focusSearch);
+  }, []);
 
-    searchOpenAlex({
-      query,
-      disciplineId,
-      yearFrom,
-      yearTo: 2026,
-      openAccessOnly,
-      minCites: 0,
-      sortBy,
-      page,
-      perPage: 12,
-      signal: ctrl.signal,
-    })
-      .then((res) => {
-        setPapers(res.papers);
-        setTotal(res.totalCount);
-        setTotalPages(res.totalPages);
-        setSourceName(res.sourceName);
-        setTranslatedQuery(res.translatedQuery);
-        setLoading(false);
-      })
-      .catch((err) => {
-        if (ctrl.signal.aborted) return;
-        setError(err instanceof Error ? err.message : '在线检索暂时不可用');
-        setLoading(false);
-      });
+  const local = useMemo(() => filterAndSortPapers(CATALOG_PAPERS, {
+    query, disciplineId: 'all', domains: [], levels: [], minCites: 0, hasCode: false,
+    yearFrom, yearTo: new Date().getFullYear(), openAccessOnly, sortBy,
+  }), [query, yearFrom, openAccessOnly, sortBy]);
+  const selected = local.filter((paper) => matchesDiscipline(paper, disciplineId));
+  const { result, loading, failed, retry } = useOnlineSearch(filters);
+  const fromCatalog = !online || failed;
+  const totalPages = fromCatalog ? Math.max(1, Math.ceil(selected.length / PER_PAGE)) : result?.totalPages || 1;
+  const currentPage = Math.min(page, totalPages);
+  const offset = (currentPage - 1) * PER_PAGE;
+  // Curated matches are prepended by the provider and don't count toward its pagination.
+  const preview = loading && page === 1 && query
+    ? selected.slice(0, 2)
+    : online && !failed && sortBy === 'recommended'
+      ? result?.papers.filter((p) => p.source === 'curated' && selected.includes(p)) || []
+      : [];
+  const papers = fromCatalog
+    ? selected.slice(offset, offset + PER_PAGE)
+    : result?.papers.filter((p) => p.source !== 'curated' && p.year >= yearFrom && (!openAccessOnly || p.isOpenAccess)) || [];
+  const filtered = disciplineId !== 'all' || yearFrom > 1900 || openAccessOnly || sortBy !== 'recommended';
+  const reset = href({ disciplineId: 'all', sortBy: 'recommended', yearFrom: 1900, openAccessOnly: false });
 
-    return () => ctrl.abort();
-  }, [query, disciplineId, yearFrom, openAccessOnly, sortBy, page, reloadTick]);
+  const submit = (text: string) => {
+    const term = text.trim();
+    setDraft(term);
+    const target = href({ query: term, online: term === query ? online : defaultOnline(term) });
+    if (target === window.location.hash && online && !loading) retry();
+    else window.location.hash = target;
+  };
 
-  const resetFilters = () => {
-    setQuery('');
-    setDisciplineId('all');
-    setYearFrom(1940);
-    setOpenAccessOnly(false);
-    setSortBy('recommended');
-    setPage(1);
+  const moveBetweenPapers = (event: React.KeyboardEvent<HTMLElement>) => {
+    if (event.nativeEvent.isComposing || event.altKey || event.metaKey || event.ctrlKey || event.shiftKey) return;
+    if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
+    const links = Array.from(event.currentTarget.querySelectorAll<HTMLAnchorElement>('.index-entry h2 a'));
+    const position = links.indexOf(event.target as HTMLAnchorElement);
+    if (position < 0 && (event.target !== input.current || draft !== query || event.key !== 'ArrowDown')) return;
+    if (!links.length) return;
+    event.preventDefault();
+    if (event.key === 'ArrowUp' && position === 0) input.current?.focus();
+    else links[position + (event.key === 'ArrowDown' ? 1 : -1)]?.focus();
   };
 
   return (
-    <main className="explore-page anim-enter">
-      <header className="explore-header">
-        <div className="explore-search-row">
-          <form
-            className="explore-search-form"
-            onSubmit={(e) => {
-              e.preventDefault();
-              setPage(1);
-              onNavigate({ page: 'explore', query: query.trim(), discipline: disciplineId });
-            }}
-          >
-            <Search size={16} className="explore-search-icon" aria-hidden="true" />
-            <input
-              type="search"
-              value={query}
-              onChange={(e) => {
-                setQuery(e.target.value);
-                setPage(1);
-              }}
-              placeholder="搜索论文标题、关键词、DOI 或 arXiv 编号…"
-              aria-label="搜索论文"
-            />
-            {query && (
-              <button
-                type="button"
-                className="home-clear-btn"
-                onClick={() => {
-                  setQuery('');
-                  setPage(1);
-                }}
-                aria-label="清空"
-              >
-                <X size={15} />
-              </button>
-            )}
-            <button type="submit" className="btn-primary">
-              检索
-            </button>
-          </form>
+    <main className="explore-page anim-enter" onKeyDown={moveBetweenPapers}>
+      <header className="index-header">
+        <div className="index-title">
+          <h1>文献目录</h1>
+          {filtered && <a href={reset}>重置筛选</a>}
         </div>
-
-        <div className="explore-ribbon-scroll" aria-label="学科筛选">
-          {OPENALEX_DISCIPLINES.map((disc) => (
-            <button
-              key={disc.id}
-              type="button"
-              className={`ribbon-pill ${disciplineId === disc.id ? 'is-active' : ''}`}
-              onClick={() => {
-                setDisciplineId(disc.id);
-                setPage(1);
-              }}
-            >
-              {disc.label}
+        <form className="index-search" role="search" onSubmit={(event) => {
+          event.preventDefault();
+          submit(draft);
+        }}>
+          <Search size={19} aria-hidden="true" />
+          <input
+            ref={input}
+            type="search"
+            aria-label="检索论文"
+            aria-keyshortcuts="/ ArrowDown"
+            placeholder="标题、作者、DOI 或 arXiv"
+            value={draft}
+            onChange={(event) => setDraft(event.target.value)}
+          />
+          {draft ? (
+            <button type="button" className="index-clear" aria-label="清空检索" onClick={() => {
+              submit('');
+              input.current?.focus();
+            }}>
+              <X size={17} aria-hidden="true" />
             </button>
-          ))}
-        </div>
-
-        <div className="explore-toolbar">
-          <div className="explore-count">
-            <h2>{query ? `“${query}”` : '全学科开放文献流'}</h2>
-            <span className="explore-meta-sub">
-              {loading
-                ? '正在检索…'
-                : `约 ${total.toLocaleString()} 条 · ${translatedQuery ? `${sourceName} (${translatedQuery})` : sourceName}`}
-            </span>
-          </div>
-
-          <div className="explore-controls">
-            <button
-              type="button"
-              className={`inline-toggle-pill ${openAccessOnly ? 'is-active' : ''}`}
-              onClick={() => {
-                setOpenAccessOnly((v) => !v);
-                setPage(1);
-              }}
-            >
-              仅 OA 免费全文
-            </button>
-
-            <select
-              className="pl-select"
-              value={yearFrom}
-              onChange={(e) => {
-                setYearFrom(Number(e.target.value));
-                setPage(1);
-              }}
-              aria-label="起始年份"
-            >
-              <option value={1940}>不限年份</option>
-              <option value={2024}>2024+</option>
-              <option value={2020}>2020+</option>
-              <option value={2015}>2015+</option>
-              <option value={2010}>2010+</option>
-              <option value={2000}>2000+</option>
-            </select>
-
-            <select
-              className="pl-select"
-              value={sortBy}
-              onChange={(e) => {
-                setSortBy(e.target.value as ExploreSort);
-                setPage(1);
-              }}
-              aria-label="排序方式"
-            >
-              <option value="recommended">相关度</option>
-              <option value="cites">引用最多</option>
-              <option value="newest">最新发表</option>
-            </select>
-          </div>
-        </div>
+          ) : <kbd className="kbd" aria-hidden="true">/</kbd>}
+          <button type="submit" className="btn-primary">检索 <ArrowRight size={16} aria-hidden="true" /></button>
+        </form>
       </header>
 
-      <section className="explore-results-col">
+      <aside className="index-subjects">
+        <div className="index-subjects-title">
+          <h2>学科分类</h2>
+          {filtered && <a href={reset}>重置筛选</a>}
+        </div>
+        <nav aria-label="学科筛选">
+          {OPENALEX_DISCIPLINES.map(({ id, label }) => (
+            <a key={id} href={href({ disciplineId: id })} aria-current={id === disciplineId ? 'true' : undefined}>
+              {label}
+              {!online && <span>{local.filter((paper) => matchesDiscipline(paper, id)).length}</span>}
+            </a>
+          ))}
+        </nav>
+      </aside>
+
+      <section className="index-results" aria-label="文献列表">
+        <div className="index-toolbar">
+          <nav className="index-sources" aria-label="文献来源">
+            <a href={href({ online: false, query: draft.trim() })} aria-current={!online ? 'true' : undefined}>
+              精选文献 <span>{selected.length}</span>
+            </a>
+            <a href={href({ online: true, query: draft.trim() })} aria-current={online ? 'true' : undefined}>在线检索</a>
+          </nav>
+          <label className="index-open">
+            <input type="checkbox" checked={openAccessOnly} onChange={(event) => {
+              window.location.hash = href({ openAccessOnly: event.target.checked });
+            }} />
+            仅开放获取
+          </label>
+          <div className="index-options">
+            <label className="index-subject-select">
+              <select value={disciplineId} aria-label="学科筛选" onChange={(event) => {
+                window.location.hash = href({ disciplineId: event.target.value });
+              }}>
+                {OPENALEX_DISCIPLINES.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
+              </select>
+              <ChevronDown size={14} aria-hidden="true" />
+            </label>
+            <label>
+              <select value={yearFrom} aria-label="起始年份" onChange={(event) => {
+                window.location.hash = href({ yearFrom: Number(event.target.value) });
+              }}>
+                <option value={1900}>不限年份</option>
+                {START_YEARS.map((year) => <option value={year} key={year}>{year} 年起</option>)}
+              </select>
+              <ChevronDown size={14} aria-hidden="true" />
+            </label>
+            <label>
+              <select value={sortBy} aria-label="排序方式" onChange={(event) => {
+                window.location.hash = href({ sortBy: event.target.value as Filters['sortBy'] });
+              }}>
+                <option value="recommended">{query ? '相关度' : '推荐顺序'}</option>
+                <option value="cites">引用最多</option>
+                <option value="newest">最新发表</option>
+              </select>
+              <ChevronDown size={14} aria-hidden="true" />
+            </label>
+          </div>
+        </div>
+
+        {failed && (
+          <div className="index-notice" role="status">
+            {selected.length ? '在线索引暂时不可用，以下为匹配的精选文献。' : '在线索引暂时不可用。'}
+            <button className="btn-ghost" onClick={retry}>重新检索</button>
+          </div>
+        )}
+        {online && result && !failed && (
+          <div className="index-notice" role="status">
+            {result.sourceName} · 约 {result.totalCount.toLocaleString()} 条
+            {result.translatedQuery && ` · ${result.translatedQuery}`}
+          </div>
+        )}
+
+        {preview.map((paper) => <PaperEntry key={paper.id} paper={paper} />)}
         {loading ? (
-          <div className="empty-state">
-            <Loader2 size={20} color="var(--brand)" className="spin" />
-            <div className="empty-state-title">正在检索免费学术索引…</div>
+          <div className="empty-state" role="status">
+            <Loader2 size={22} className="spin" aria-hidden="true" /> 正在检索…
           </div>
-        ) : error ? (
-          <div className="empty-state">
-            <div className="empty-state-title">检索源暂时无响应</div>
-            <p className="empty-state-desc">{error}</p>
-            <button type="button" className="btn-secondary" onClick={() => setReloadTick((n) => n + 1)}>
-              重试检索
-            </button>
-          </div>
-        ) : papers.length === 0 ? (
-          <div className="empty-state">
-            <div className="empty-state-title">未找到符合条件的文献</div>
-            <button type="button" className="btn-secondary" onClick={resetFilters}>
-              重置筛选
-            </button>
-          </div>
+        ) : papers.length || preview.length ? (
+          papers.map((paper, i) => <PaperEntry key={paper.id} paper={paper} number={offset + i + 1} />)
         ) : (
-          <>
-            <div className="papers-list">
-              {papers.map((paper) => (
-                <article
-                  key={paper.id}
-                  className="paper-card"
-                  onClick={() => onNavigate({ page: 'paper', id: paper.id })}
-                >
-                  <div className="paper-card-top">
-                    <div className="paper-card-meta-left">
-                      <DomainBadge domain={paper.category} theme={theme} />
-                      <span>
-                        {paper.venue} · {paper.year}
-                      </span>
-                      {paper.isOpenAccess && <span className="oa-tag">OA 免费全文</span>}
-                    </div>
-                  </div>
-
-                  <div className="paper-card-main">
-                    <h3 className="paper-card-title">{paper.title}</h3>
-                    <p className="paper-card-authors">{paper.authors.slice(0, 5).join(', ')}</p>
-                    <p className="paper-card-brief">{paper.brief}</p>
-                  </div>
-
-                  <div className="paper-card-foot" onClick={(e) => e.stopPropagation()}>
-                    <div className="paper-card-stats">
-                      <span className="paper-card-stat">
-                        引用 <strong>{paper.cites.toLocaleString()}</strong>
-                      </span>
-                    </div>
-
-                    <div className="paper-card-actions">
-                      <button
-                        type="button"
-                        className="card-action-btn is-graph"
-                        onClick={() => onNavigate({ page: 'paper', id: paper.id })}
-                      >
-                        打开星图 →
-                      </button>
-                      {paper.pdfUrl && (
-                        <a href={paper.pdfUrl} target="_blank" rel="noreferrer" className="card-action-btn">
-                          PDF ↗
-                        </a>
-                      )}
-                    </div>
-                  </div>
-                </article>
-              ))}
-            </div>
-
-            {totalPages > 1 && (
-              <nav className="pagination-bar" aria-label="分页">
-                <button
-                  type="button"
-                  className="btn-secondary"
-                  disabled={page <= 1}
-                  onClick={() => {
-                    setPage((p) => Math.max(1, p - 1));
-                    window.scrollTo({ top: 0, behavior: 'smooth' });
-                  }}
-                >
-                  ← 上一页
-                </button>
-                <span className="pagination-status">
-                  {page} / {totalPages}
-                </span>
-                <button
-                  type="button"
-                  className="btn-secondary"
-                  disabled={page >= totalPages}
-                  onClick={() => {
-                    setPage((p) => Math.min(totalPages, p + 1));
-                    window.scrollTo({ top: 0, behavior: 'smooth' });
-                  }}
-                >
-                  下一页 →
-                </button>
-              </nav>
-            )}
-          </>
+          <div className="empty-state" role="status">
+            <h2 className="empty-state-title">{fromCatalog ? '精选目录中没有匹配的文献' : '当前页没有匹配的文献'}</h2>
+            {!online && <a className="btn-primary" href={href({ online: true })}>在线检索 <ArrowRight size={16} /></a>}
+            {filtered ? <a className="btn-secondary" href={reset}>重置筛选</a> : <a className="btn-secondary" href="#/explore">浏览全部文献</a>}
+          </div>
+        )}
+        {totalPages > 1 && (
+          <nav className="index-pagination" aria-label="分页">
+            <a href={currentPage > 1 ? href({ page: currentPage - 1 }) : undefined} aria-disabled={currentPage === 1}>← 上一页</a>
+            <span>{currentPage} / {totalPages}</span>
+            <a href={currentPage < totalPages ? href({ page: currentPage + 1 }) : undefined} aria-disabled={currentPage === totalPages}>下一页 →</a>
+          </nav>
         )}
       </section>
     </main>

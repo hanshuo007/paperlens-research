@@ -1,477 +1,139 @@
-import {
-  ArrowLeft,
-  BookOpen,
-  Code2,
-  Copy,
-  ExternalLink,
-  FileText,
-  GitBranch,
-  Loader2,
-} from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { ArrowLeft, Loader2 } from 'lucide-react';
+import { useEffect, useState } from 'react';
 import { DomainBadge } from '../components/DomainBadge';
 import { InteractiveLabHost } from '../components/labs/InteractiveLabHost';
 import { CitationObservatory } from '../components/showcase/CitationObservatory';
-import { StarConstellation } from '../components/showcase/StarConstellation';
+import { GraphWorkspace } from '../components/showcase/GraphWorkspace';
 import { getPaperById } from '../data/catalog';
 import type { FormulaToken, Paper, RouteState } from '../types/paper';
-import {
-  buildCuratedStarNodes,
-  buildStarGraphEdges,
-  fetchLiveRelatedPapers,
-  fetchOpenAlexWork,
-  getCachedOpenAlexPaper,
-  type StarLinkNode,
-} from '../utils/search';
-import { formatBibTeX } from '../utils/storage';
+import { fetchOpenAlexWork, getCachedOpenAlexPaper } from '../utils/search';
 
 interface PaperShowcasePageProps {
   paperId: string;
+  read?: boolean;
   theme: 'light' | 'dark';
   onNavigate: (route: RouteState) => void;
   onNotify: (msg: string) => void;
 }
 
-type WorkspaceMode = 'graph' | 'deepread';
-type MobilePane = 'graph' | 'list' | 'detail';
-
-const REL_LABELS: Record<StarLinkNode['relation'], string> = {
-  foundation: '前置基石',
-  peer: '同期对照',
-  descendant: '后续演进',
-  cross: '跨界共振',
-};
-
-function shortAuthors(authors: string[]): string {
-  if (authors.length <= 2) return authors.join(', ');
-  return `${authors.slice(0, 2).join(', ')}…`;
-}
-
-export function PaperShowcasePage({ paperId, theme, onNavigate, onNotify }: PaperShowcasePageProps) {
-  const [paper, setPaper] = useState<Paper | null>(
-    () => getPaperById(paperId) || getCachedOpenAlexPaper(paperId) || null
+export default function PaperShowcasePage({
+  paperId,
+  read,
+  theme,
+  onNavigate,
+  onNotify,
+}: PaperShowcasePageProps) {
+  const [paper, setPaper] = useState<Paper | null | undefined>(
+    () => getPaperById(paperId) || getCachedOpenAlexPaper(paperId) || undefined
   );
-  const [loadingPaper, setLoadingPaper] = useState(false);
-
-  const [starNodes, setStarNodes] = useState<StarLinkNode[]>(() => {
-    const initial = getPaperById(paperId) || getCachedOpenAlexPaper(paperId);
-    return initial ? buildCuratedStarNodes(initial) : [];
-  });
-  const [loadingGraph, setLoadingGraph] = useState(false);
-
-  const [wsMode, setWsMode] = useState<WorkspaceMode>('graph');
-  const [mobilePane, setMobilePane] = useState<MobilePane>('graph');
-  const [selectedId, setSelectedId] = useState<string>(paperId);
-  const [hoveredId, setHoveredId] = useState<string | null>(null);
-  const [showAllAuthors, setShowAllAuthors] = useState(false);
-
-  // Deep Read states
   const [lens, setLens] = useState<'intuition' | 'arch' | 'deep'>('intuition');
   const [activeArchIdx, setActiveArchIdx] = useState(0);
-  const [activeSymbol, setActiveSymbol] = useState<FormulaToken | null>(null);
+  const [symbol, setActiveSymbol] = useState<FormulaToken | null>(null);
 
   useEffect(() => {
+    if (paper !== undefined) return;
     let cancelled = false;
-    const local = getPaperById(paperId) || getCachedOpenAlexPaper(paperId);
-    if (local) {
-      setPaper(local);
-      setStarNodes(buildCuratedStarNodes(local));
-      setLoadingPaper(false);
-    } else {
-      setStarNodes([]);
-      setLoadingPaper(true);
-      fetchOpenAlexWork(paperId).then((fetched) => {
-        if (cancelled) return;
-        setPaper(fetched);
-        setStarNodes(fetched ? buildCuratedStarNodes(fetched) : []);
-        setLoadingPaper(false);
-      });
-    }
-    setWsMode('graph');
-    setMobilePane('graph');
-    setSelectedId(paperId);
-    setHoveredId(null);
-    setShowAllAuthors(false);
-    setLens('intuition');
-    setActiveArchIdx(0);
-    setActiveSymbol(null);
+    const timer = window.setTimeout(() => {
+      fetchOpenAlexWork(paperId)
+        .then((work) => {
+          if (!cancelled) setPaper(work || null);
+        })
+        .catch(() => {
+          if (!cancelled) setPaper(null);
+        });
+    }, 40);
     return () => {
       cancelled = true;
+      window.clearTimeout(timer);
     };
-  }, [paperId]);
+  }, [paperId, paper]);
 
   useEffect(() => {
-    if (!paper || paper.id !== paperId) return;
-    let active = true;
-    const initial = buildCuratedStarNodes(paper);
-    setStarNodes(initial);
-    setSelectedId(paper.id);
-    const firstSym = paper.formula.tokens.find((t) => Boolean(t.symbol));
-    if (firstSym) setActiveSymbol(firstSym);
-
-    if (paper.source !== 'curated') {
-      setLoadingGraph(true);
-      const timer = window.setTimeout(() => {
-        if (active) setLoadingGraph(false);
-      }, 6500);
-      fetchLiveRelatedPapers(paper)
-        .then((live) => {
-          if (!active) return;
-          setStarNodes(live);
-        })
-        .finally(() => {
-          window.clearTimeout(timer);
-          if (active) setLoadingGraph(false);
-        });
-      return () => {
-        active = false;
-        window.clearTimeout(timer);
-      };
-    }
-    setLoadingGraph(false);
+    document.title = paper ? paper.title + ' · PaperLens' : 'PaperLens';
     return () => {
-      active = false;
+      document.title = 'PaperLens · 论文检索与关系星图';
     };
-  }, [paper, paperId]);
+  }, [paper]);
 
-  const starEdges = useMemo(() => {
-    if (!paper) return [];
-    return buildStarGraphEdges(paper, starNodes);
-  }, [paper, starNodes]);
-
-  if (loadingPaper) {
+  if (paper === undefined)
     return (
       <div className="empty-state">
-        <Loader2 size={22} color="var(--brand)" className="spin" />
-        <div className="empty-state-title">正在调取论文与构建关联星图…</div>
+        <Loader2 size={22} className="spin" />
+        正在打开文献…
       </div>
     );
-  }
-
-  if (!paper) {
+  if (!paper)
     return (
       <div className="empty-state">
-        <div className="empty-state-title">未找到文献档案（{paperId}）</div>
-        <button type="button" className="btn-primary" onClick={() => onNavigate({ page: 'home' })}>
-          返回搜索首页
-        </button>
+        未找到文献档案
+        <a className="btn-secondary" href="#/explore">
+          查看文献目录
+        </a>
       </div>
     );
-  }
+  if (!read) return <GraphWorkspace paper={paper} onNavigate={onNavigate} onNotify={onNotify} />;
 
-  const activeNodeMeta = starNodes.find((n) => n.id === selectedId) || null;
-  const inspectedPaper = activeNodeMeta ? activeNodeMeta.paper : paper;
-  const isOriginSelected = inspectedPaper.id === paper.id;
-
-  const copyBibTeX = (target: Paper) => {
-    navigator.clipboard?.writeText(formatBibTeX(target)).then(
-      () => onNotify('BibTeX 已复制'),
-      () => onNotify('复制失败，请手动复制')
-    );
-  };
-
-  const handleSelectRow = (id: string) => {
-    setSelectedId(id);
-    setShowAllAuthors(false);
-  };
-
+  const activeSymbol = symbol || paper.formula.tokens.find((t) => t.symbol);
   return (
-    <div className={`ws-shell ${wsMode === 'deepread' ? 'is-deepread' : ''}`}>
-      {/* Minimal Sub-Toolbar (2 tabs only) */}
-      <div className="ws-subbar">
-        <div className="ws-subbar-left">
-          <button
-            type="button"
-            className="ws-back-btn"
-            onClick={() => onNavigate({ page: 'explore', query: '' })}
-          >
-            <ArrowLeft size={14} />
-            <span>返回</span>
-          </button>
-          <button
-            type="button"
-            className="ws-origin-crumb"
-            onClick={() => {
-              setSelectedId(paper.id);
-              if (wsMode === 'deepread') setWsMode('graph');
-            }}
-            title={paper.title}
-          >
-            {paper.title}
-          </button>
+    <main className="dr-container anim-fade">
+      <div className="dr-top-nav">
+        <button
+          type="button"
+          className="btn-secondary"
+          onClick={() => {
+            if (window.history.state?.fromPaperLens) window.history.back();
+            else onNavigate({ page: 'paper', id: paper.id });
+          }}
+        >
+          <ArrowLeft size={14} />
+          <span>返回关系星图</span>
+        </button>
+        <div className="dr-top-actions">
+          {paper.pdfUrl && (
+            <a href={paper.pdfUrl} target="_blank" rel="noreferrer" className="btn-primary">
+              阅读全文 ↗
+            </a>
+          )}
+          {!paper.pdfUrl && paper.absUrl && (
+            <a className="btn-primary" href={paper.absUrl} target="_blank" rel="noreferrer">
+              原文 ↗
+            </a>
+          )}
         </div>
-
-        <nav className="ws-mode-tabs" role="tablist" aria-label="视图切换">
-          <button
-            type="button"
-            role="tab"
-            aria-selected={wsMode === 'graph'}
-            className={wsMode === 'graph' ? 'is-active' : ''}
-            onClick={() => setWsMode('graph')}
-          >
-            关系星图
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={wsMode === 'deepread'}
-            className={`is-highlight ${wsMode === 'deepread' ? 'is-active' : ''}`}
-            onClick={() => setWsMode('deepread')}
-          >
-            <BookOpen size={13} />
-            <span>深度精读</span>
-          </button>
-        </nav>
       </div>
 
-      {/* Responsive Mobile/Tablet Pane Switcher */}
-      {wsMode === 'graph' && (
-        <div className="ws-mobile-panes" role="tablist">
-          <button
-            type="button"
-            className={mobilePane === 'graph' ? 'is-active' : ''}
-            onClick={() => setMobilePane('graph')}
-          >
-            星图画布
-          </button>
-          <button
-            type="button"
-            className={mobilePane === 'list' ? 'is-active' : ''}
-            onClick={() => setMobilePane('list')}
-          >
-            关联清单 ({starNodes.length})
-          </button>
-          <button
-            type="button"
-            className={mobilePane === 'detail' ? 'is-active' : ''}
-            onClick={() => setMobilePane('detail')}
-          >
-            论文详情
-          </button>
+      <header className="dr-header">
+        <div className="dr-badges">
+          {paper.source === 'curated' && <DomainBadge domain={paper.category} theme={theme} />}
+          <span className="dr-meta-text">{paper.venue}</span>
+          <span className="dr-meta-text">{paper.date}</span>
+          <span className="dr-meta-text">引用 {paper.cites.toLocaleString()}</span>
+          {paper.isOpenAccess && <span className="oa-tag">OA 免费全文</span>}
         </div>
-      )}
+        <h1 className="dr-title">{paper.title}</h1>
+        {paper.source === 'curated' && <p className="dr-brief">{paper.brief}</p>}
+        <div className="dr-authors">{paper.authors.join(', ')}</div>
+      </header>
 
-      {wsMode === 'graph' ? (
-        <div className="ws-grid">
-          {/* LEFT COLUMN: Origin + Connected Papers List */}
-          <aside className={`ws-left ${mobilePane === 'list' ? 'is-mobile-active' : ''}`} aria-label="关联论文清单">
-            <button
-              type="button"
-              className={`ws-origin-row ${selectedId === paper.id ? 'is-selected' : ''}`}
-              onClick={() => handleSelectRow(paper.id)}
-              onMouseEnter={() => setHoveredId(paper.id)}
-              onMouseLeave={() => setHoveredId(null)}
-            >
-              <div className="ws-origin-tag">Origin paper · 中心论文</div>
-              <div className="ws-row-title">{paper.title}</div>
-              <div className="ws-row-meta">
-                <span>{shortAuthors(paper.authors)}</span>
-                <span className="ws-row-year">{paper.year}</span>
-              </div>
-            </button>
-
-            <div className="ws-list-divider">关联论文（{starNodes.length}）</div>
-
-            <div className="ws-list-items">
-              {starNodes.map((node) => {
-                const isActive = selectedId === node.id || hoveredId === node.id;
-                return (
-                  <button
-                    key={node.id}
-                    type="button"
-                    className={`ws-list-row ${isActive ? 'is-selected' : ''}`}
-                    onClick={() => {
-                      handleSelectRow(node.id);
-                      if (window.innerWidth <= 1023) setMobilePane('detail');
-                    }}
-                    onMouseEnter={() => setHoveredId(node.id)}
-                    onMouseLeave={() => setHoveredId(null)}
-                  >
-                    <div className="ws-row-title">{node.paper.title}</div>
-                    <div className="ws-row-meta">
-                      <span>{shortAuthors(node.paper.authors)}</span>
-                      <span className="ws-row-right">
-                        <span className={`ws-rel-dot is-${node.relation}`} title={REL_LABELS[node.relation]} />
-                        <span className="ws-row-year">{node.paper.year}</span>
-                      </span>
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-          </aside>
-
-          {/* CENTER COLUMN: Interactive Force-Directed Star Graph */}
-          <main className={`ws-center ${mobilePane === 'graph' ? 'is-mobile-active' : ''}`}>
-            <StarConstellation
-              origin={paper}
-              nodes={starNodes}
-              edges={starEdges}
-              theme={theme}
-              loading={loadingGraph}
-              selectedId={selectedId}
-              hoveredId={hoveredId}
-              onSelect={handleSelectRow}
-              onHover={setHoveredId}
-              onPivot={(id) => onNavigate({ page: 'paper', id })}
-            />
-          </main>
-
-          {/* RIGHT COLUMN: Contextual Paper Inspector */}
-          <aside className={`ws-right ${mobilePane === 'detail' ? 'is-mobile-active' : ''}`} aria-label="论文详情检查器">
-            <h1 className="ws-insp-title">{inspectedPaper.title}</h1>
-
-            <div className="ws-insp-authors">
-              {(showAllAuthors ? inspectedPaper.authors : inspectedPaper.authors.slice(0, 3)).join(', ')}
-              {inspectedPaper.authors.length > 3 && (
-                <button
-                  type="button"
-                  className="ws-author-pill"
-                  onClick={() => setShowAllAuthors((v) => !v)}
-                >
-                  {showAllAuthors ? '收起' : `+ ${inspectedPaper.authors.length - 3} authors`}
-                </button>
-              )}
-            </div>
-
-            <div className="ws-insp-venue">
-              <span>
-                {inspectedPaper.year}, {inspectedPaper.venue}
-              </span>
-              {inspectedPaper.isOpenAccess && <span className="oa-tag">OA 免费全文</span>}
-            </div>
-
-            <div className="ws-insp-stats-row">
-              <div className="ws-insp-cites">
-                <strong>{inspectedPaper.cites.toLocaleString()}</strong> 次引用
-              </div>
-            </div>
-
-            <div className="ws-open-strip">
-              {inspectedPaper.pdfUrl && (
-                <a href={inspectedPaper.pdfUrl} target="_blank" rel="noreferrer" className="ws-open-chip">
-                  <FileText size={12} /> PDF
-                </a>
-              )}
-              {inspectedPaper.absUrl && (
-                <a href={inspectedPaper.absUrl} target="_blank" rel="noreferrer" className="ws-open-chip">
-                  <ExternalLink size={12} /> {inspectedPaper.doi ? 'DOI' : '原文'}
-                </a>
-              )}
-              {inspectedPaper.code && (
-                <a href={inspectedPaper.code} target="_blank" rel="noreferrer" className="ws-open-chip">
-                  <Code2 size={12} /> 代码
-                </a>
-              )}
-              <button
-                type="button"
-                className="ws-open-chip"
-                onClick={() => copyBibTeX(inspectedPaper)}
-              >
-                <Copy size={12} /> 复制 BibTeX
-              </button>
-            </div>
-
-            {!isOriginSelected && activeNodeMeta ? (
-              <>
-                <div className="ws-pivot-actions">
-                  <button
-                    type="button"
-                    className="btn-primary ws-pivot-btn"
-                    onClick={() => onNavigate({ page: 'paper', id: inspectedPaper.id })}
-                  >
-                    <GitBranch size={14} />
-                    <span>以此论文构建星图</span>
-                  </button>
-                  <button
-                    type="button"
-                    className="btn-secondary"
-                    onClick={() => setSelectedId(paper.id)}
-                  >
-                    回到中心
-                  </button>
-                </div>
-
-                <div className="ws-connection-box">
-                  <div className="ws-conn-head">
-                    <span className={`ws-conn-badge is-${activeNodeMeta.relation}`}>
-                      {REL_LABELS[activeNodeMeta.relation]}
-                    </span>
-                    <span className="ws-conn-title">与中心论文的关联点</span>
-                  </div>
-                  <p className="ws-conn-desc">{activeNodeMeta.label}</p>
-                  {activeNodeMeta.sharedConcepts.length > 0 && (
-                    <div className="ws-conn-tags">
-                      {activeNodeMeta.sharedConcepts.slice(0, 4).map((t) => (
-                        <span key={t} className="ws-conn-tag">
-                          {t}
-                        </span>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              </>
-            ) : (
-              <div className="ws-pivot-actions">
-                <button
-                  type="button"
-                  className="btn-primary ws-pivot-btn"
-                  onClick={() => setWsMode('deepread')}
-                >
-                  <BookOpen size={14} />
-                  <span>进入深度精读与交互实验室</span>
-                </button>
-              </div>
-            )}
-
-            <div className="ws-insp-section">
-              <div className="ws-insp-section-title">摘要与核心洞察</div>
-              <p className="ws-insp-abstract">{inspectedPaper.intuition || inspectedPaper.brief}</p>
-            </div>
-
-            {inspectedPaper.keyTakeaways.length > 0 && (
-              <div className="ws-insp-section">
-                <div className="ws-insp-section-title">核心要点</div>
-                <ul className="ws-insp-bullets">
-                  {inspectedPaper.keyTakeaways.slice(0, 3).map((pt, i) => (
-                    <li key={i}>{pt}</li>
-                  ))}
-                </ul>
-              </div>
-            )}
-          </aside>
-        </div>
-      ) : (
-        /* ---------------- DISTILL.PUB CLEAN SINGLE-COLUMN DEEP READ VIEW ---------------- */
-        <main className="dr-container anim-fade">
-          <div className="dr-top-nav">
-            <button type="button" className="btn-secondary" onClick={() => setWsMode('graph')}>
-              <ArrowLeft size={14} />
-              <span>返回关系星图</span>
-            </button>
-            <div className="dr-top-actions">
-              {paper.pdfUrl && (
-                <a href={paper.pdfUrl} target="_blank" rel="noreferrer" className="btn-primary">
-                  阅读原文 PDF ↗
-                </a>
-              )}
-            </div>
+      {paper.source !== 'curated' ? (
+        <section className="dr-section">
+          <div className="dr-section-head">
+            <h2>摘要</h2>
           </div>
-
-          <header className="dr-header">
-            <div className="dr-badges">
-              <DomainBadge domain={paper.category} theme={theme} />
-              <span className="dr-meta-text">{paper.venue}</span>
-              <span className="dr-meta-text">{paper.date}</span>
-              <span className="dr-meta-text">引用 {paper.cites.toLocaleString()}</span>
-              {paper.isOpenAccess && <span className="oa-tag">OA 免费全文</span>}
-            </div>
-            <h1 className="dr-title">{paper.title}</h1>
-            <p className="dr-brief">{paper.brief}</p>
-            <div className="dr-authors">{paper.authors.join(', ')}</div>
-          </header>
-
-          {/* Layered Reading Lens */}
+          <p className="dr-brief">{paper.intuition}</p>
+          {paper.doi && (
+            <a
+              className="btn-secondary"
+              href={`https://doi.org/${paper.doi}`}
+              target="_blank"
+              rel="noreferrer"
+            >
+              DOI {paper.doi} ↗
+            </a>
+          )}
+        </section>
+      ) : (
+        <>
           <section className="dr-section">
             <div className="dr-section-head">
               <h2>分层导读</h2>
@@ -481,7 +143,7 @@ export function PaperShowcasePage({ paperId, theme, onNavigate, onNotify }: Pape
                   className={lens === 'intuition' ? 'is-active' : ''}
                   onClick={() => setLens('intuition')}
                 >
-                  30 秒直觉
+                  研究思路
                 </button>
                 <button
                   type="button"
@@ -642,7 +304,7 @@ export function PaperShowcasePage({ paperId, theme, onNavigate, onNotify }: Pape
           {/* Interactive Principle Lab */}
           <section className="dr-section">
             <div className="dr-section-head">
-              <h2>交互式原理实验室</h2>
+              <h2>交互实验</h2>
               <span className="dr-meta-text">实时操控参数</span>
             </div>
             <InteractiveLabHost paper={paper} />
@@ -655,8 +317,8 @@ export function PaperShowcasePage({ paperId, theme, onNavigate, onNotify }: Pape
             </div>
             <CitationObservatory paper={paper} />
           </section>
-        </main>
+        </>
       )}
-    </div>
+    </main>
   );
 }
