@@ -68,7 +68,7 @@ img, svg { display: block; flex-shrink: 0; }
 .pl-nav.is-paper .pl-nav-inner { max-width: none; }
 .pl-brand { gap: var(--space-2); font: 600 var(--text-wordmark)/1 var(--font-display); letter-spacing: -.048em; }
 .pl-brand span { padding-top: .17em; }
-.pl-brand svg { color: var(--brand); width: 1.22em; height: 1.22em; }
+.pl-brand svg { color: var(--brand-bright); width: 1.22em; height: 1.22em; }
 .pl-nav-search {
   width: min(30%, var(--measure-detail));
   height: var(--control-md);
@@ -126,8 +126,8 @@ img, svg { display: block; flex-shrink: 0; }
   font-weight: 500;
   transition: background-color .18s, color .18s, border-color .18s;
 }
-.btn-primary { background: var(--brand); color: var(--brand-contrast); }
-.btn-primary:hover { background: var(--brand-hover); }
+.btn-primary { background: var(--action-bg); color: var(--action-ink); }
+.btn-primary:hover { background: var(--action-hover); }
 .btn-secondary { border: 1px solid var(--stroke-strong); }
 .btn-ghost { color: var(--muted); }
 .btn-secondary:hover, .btn-ghost:hover { color: var(--brand); border-color: var(--brand); }
