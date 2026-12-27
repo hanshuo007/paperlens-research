@@ -106,7 +106,32 @@
   aspect-ratio: 4 / 3;
   position: relative;
 }
-.plate-art canvas, .plate-art svg { position: absolute; width: 100%; height: 100%; inset: 0; }
+.plate-art canvas, .plate-map { position: absolute; width: 100%; height: 100%; inset: 0; }
+.plate-map {
+  cursor: grab;
+  touch-action: pan-y pinch-zoom;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.plate-turn, .plate-reset {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  position: absolute;
+  top: 0;
+  height: var(--control-md);
+  color: var(--muted);
+  font-size: var(--text-xs);
+  transition: color .2s, opacity .2s;
+}
+.plate-turn { left: 0; }
+.plate-reset { right: 0; }
+.plate-turn:hover, .plate-reset:hover { color: var(--brand); }
+.plate-bearing { color: var(--brand); pointer-events: none; transition: opacity .2s; }
+@media (hover: hover) and (pointer: fine) {
+  .plate-art:not(:hover, :focus-within, .is-turning) :is(.plate-turn, .plate-bearing) { opacity: 0; }
+}
+.plate-edge { transition: opacity .2s, stroke-width .2s; }
 .plate-node { cursor: pointer; }
 .plate-node.is-origin, .plate-node:hover, .plate-node:focus-visible { color: var(--brand); }
 .plate-node text {
@@ -120,8 +145,11 @@
 .plate-node tspan { font: 500 var(--text-sm) var(--font-mono); }
 .plate-node.is-origin text { font-size: var(--text-xl); font-weight: 650; }
 .plate-node:hover text, .plate-node:focus-visible text { fill: var(--brand); }
-.plate-dot { transition: transform .2s var(--ease-out); }
-.plate-node:hover .plate-dot, .plate-node:focus-visible .plate-dot { transform: scale(1.2); }
+.plate-halo, .plate-dot { transition: transform .34s var(--ease-out), opacity .24s; }
+.plate-halo { opacity: 0; transform: scale(.64); }
+.plate-art:not(.is-turning) .plate-node:is(:hover,:focus-visible) .plate-halo { opacity: .7; transform: scale(1); }
+.plate-art:not(.is-turning) .plate-node:is(:hover,:focus-visible) .plate-dot { transform: scale(1.16); }
+.plate-art.is-turning .plate-map, .plate-art.is-turning .plate-node { cursor: grabbing; }
 .plate figcaption a {
   display: inline-flex;
   color: var(--ink);

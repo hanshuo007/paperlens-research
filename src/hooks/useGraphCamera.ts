@@ -2,17 +2,19 @@ import { useCallback, useLayoutEffect, useRef, useState, type PointerEvent } fro
 
 type Point = { x: number; y: number };
 type Camera = Point & { k: number };
-type View = { camera: Camera; offsets: Record<string, Point> };
+export type GraphView = { camera: Camera; offsets: Record<string, Point> };
 type GraphEvent = PointerEvent<SVGSVGElement>;
 
 interface CameraOptions {
   resetKey: string;
+  restored?: GraphView;
+  onEdge: (index: number) => void;
   onSelect: (id: string) => void;
   onPivot: (id: string) => void;
   onClear: () => void;
 }
 
-const initial: View = { camera: { x: 0, y: 0, k: 1 }, offsets: {} };
+const initial: GraphView = { camera: { x: 0, y: 0, k: 1 }, offsets: {} };
 const clamp = (k: number) => Math.min(4, Math.max(0.45, k));
 const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
 const midpoint = (a: Point, b: Point) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
@@ -31,19 +33,21 @@ function localPoint(event: GraphEvent | WheelEvent, svg: SVGSVGElement): Point {
   return { x: event.clientX - rect.left, y: event.clientY - rect.top };
 }
 
-export function useGraphCamera({ resetKey, onSelect, onPivot, onClear }: CameraOptions) {
+export function useGraphCamera({ resetKey, restored, onSelect, onPivot, onClear, onEdge }: CameraOptions) {
   const svgRef = useRef<SVGSVGElement>(null);
   const [view, setView] = useState(initial);
   const [dragging, setDragging] = useState(false);
   const current = useRef(initial);
   const frame = useRef(0);
+  const restore = useRef(restored);
+  restore.current = restored;
   const targetZoom = useRef<number | null>(null);
   const contacts = useRef(new Map<number, Point>());
-  const gesture = useRef<{ node?: string; moved: boolean }>({ moved: false });
+  const gesture = useRef<{ node?: string; edge?: string; moved: boolean }>({ moved: false });
   const tap = useRef<{ id: string; time: number; point: Point } | null>(null);
 
   // Multiple pointer events can arrive between two renders.
-  const update = useCallback((next: View) => {
+  const update = useCallback((next: GraphView) => {
     current.current = next;
     setView(next);
   }, []);
@@ -132,7 +136,7 @@ export function useGraphCamera({ resetKey, onSelect, onPivot, onClear }: CameraO
     const svg = svgRef.current;
     const pointers = contacts.current;
     tap.current = null;
-    update(initial);
+    update(restore.current ?? initial);
     setDragging(false);
     function wheel(event: WheelEvent) {
       if (!svg || !event.deltaY) return;
@@ -162,7 +166,8 @@ export function useGraphCamera({ resetKey, onSelect, onPivot, onClear }: CameraO
       setDragging(true);
     } else {
       const node = (event.target as Element).closest('[data-node-id]')?.getAttribute('data-node-id');
-      gesture.current = { node: node ?? undefined, moved: false };
+      const edge = (event.target as Element).closest('[data-edge]')?.getAttribute('data-edge');
+      gesture.current = { node: node ?? undefined, edge: edge ?? undefined, moved: false };
     }
   }
 
@@ -197,10 +202,11 @@ export function useGraphCamera({ resetKey, onSelect, onPivot, onClear }: CameraO
   function finish(event: GraphEvent) {
     if (!contacts.current.delete(event.pointerId) || contacts.current.size) return;
     setDragging(false);
-    const { node, moved } = gesture.current;
+    const { node, edge, moved } = gesture.current;
     if (moved || event.type !== 'pointerup') return;
     const last = tap.current;
     tap.current = null;
+    if (edge !== undefined) return onEdge(Number(edge));
     if (!node) return onClear();
     const point = localPoint(event, event.currentTarget);
     if (last?.id === node && event.timeStamp - last.time < 360 && distance(last.point, point) < 24) {

@@ -45,6 +45,7 @@ export function goBack() {
 }
 
 export function useHashRouter() {
+  const [paperKey, setPaperKey] = useState<string>(() => history.state?.graphVisit || location.hash);
   const [route, setRoute] = useState<RouteState>(() => parseHash(window.location.hash));
 
   useEffect(() => {
@@ -54,21 +55,35 @@ export function useHashRouter() {
     markEntry(false);
     const onHashChange = () => {
       markEntry(true);
+      setPaperKey(history.state?.graphVisit || location.hash);
       setRoute(parseHash(window.location.hash));
       window.scrollTo({ top: 0, behavior: 'auto' });
     };
+    // A trail can point back to a different visit to the very same URL.
+    const onPop = (event: PopStateEvent) => {
+      if (event.state?.graphVisit) onHashChange();
+    };
+    window.addEventListener('popstate', onPop);
     window.addEventListener('hashchange', onHashChange);
-    return () => window.removeEventListener('hashchange', onHashChange);
+    return () => {
+      window.removeEventListener('popstate', onPop);
+      window.removeEventListener('hashchange', onHashChange);
+    };
   }, []);
 
-  const navigate = useCallback((next: RouteState) => {
+  const navigate = useCallback((next: RouteState, graphVisit?: string) => {
     const target = buildHash(next);
-    if (window.location.hash === target) {
+    if (graphVisit) {
+      window.history.pushState({ fromPaperLens: true, graphVisit }, '', target);
+      setPaperKey(graphVisit);
+      setRoute(next);
+      window.scrollTo(0, 0);
+    } else if (window.location.hash === target) {
       setRoute(next);
     } else {
       window.location.hash = target;
     }
   }, []);
 
-  return { route, navigate };
+  return { route, navigate, paperKey };
 }

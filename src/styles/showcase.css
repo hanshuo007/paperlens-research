@@ -233,6 +233,20 @@
   }
   .ws-peek button { min-width: 0; text-align: left; gap: var(--space-2); justify-content: space-between; }
   .ws-peek span { min-width: 0; }
+  .ws-peek button:first-child { touch-action: none; }
+  .ws-shell.sheet-open { overflow: clip; }
+  .sheet-open .ws-tabs { touch-action: none; position: relative; padding-top: var(--space-3); user-select: none; }
+  .sheet-open .ws-tabs::before {
+    content: '';
+    position: absolute;
+    left: 50%;
+    top: var(--space-2);
+    transform: translateX(-50%);
+    width: var(--space-10);
+    height: var(--space-1);
+    border-radius: var(--radius-pill);
+    background: var(--stroke-strong);
+  }
   .ws-peek small { color: var(--brand); font-size: var(--text-xs); }
   .ws-peek strong { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font: 520 var(--text-xl)/var(--lh-snug) var(--font-display); letter-spacing: -.02em; }
   .ws-peek button:last-child { justify-content: center; margin-left: var(--space-3); border-left: 1px solid var(--stroke); height: var(--control-lg); }

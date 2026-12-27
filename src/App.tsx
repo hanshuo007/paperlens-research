@@ -9,7 +9,7 @@ import { storage } from './utils/storage';
 const PaperShowcasePage = lazy(() => import('./pages/PaperShowcasePage'));
 
 export function App() {
-  const { route, navigate } = useHashRouter();
+  const { route, navigate, paperKey } = useHashRouter();
   const [theme, setTheme] = useState<'light' | 'dark'>(() => storage.getTheme());
   const [toast, setToast] = useState<string | null>(null);
 
@@ -48,7 +48,7 @@ export function App() {
       {route.page === 'paper' && (
         <Suspense fallback={<div className="empty-state">正在打开论文…</div>}>
           <PaperShowcasePage
-            key={route.id}
+            key={paperKey}
             paperId={route.id}
             read={route.read}
             theme={theme}

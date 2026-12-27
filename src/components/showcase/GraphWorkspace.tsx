@@ -7,17 +7,26 @@ import {
   ChevronUp,
   Copy,
   Focus,
+  GitCompareArrows,
   List,
   Maximize,
   Minimize,
   Orbit,
   X,
 } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { DOMAINS } from '../../data/domains';
+import { nextVisit, useGraphVisit, type Pair } from '../../hooks/useGraphVisit';
+import { ExplorationTrail } from './ExplorationTrail';
+import { PairControls, PaperComparison } from './PaperComparison';
 import { buildHash, goBack } from '../../hooks/useHashRouter';
 import type { Paper, RouteState } from '../../types/paper';
-import { buildCuratedStarNodes, fetchLiveRelatedPapers, type StarLinkNode } from '../../utils/search';
+import {
+  buildCuratedStarNodes,
+  fetchLiveRelatedPapers,
+  findReadingPath,
+  type StarLinkNode,
+} from '../../utils/search';
 import { formatBibTeX } from '../../utils/storage';
 import type { Layout } from './graphLayout';
 import { StarConstellation } from './StarConstellation';
@@ -32,28 +41,35 @@ const relations: Record<Relation, string> = {
 
 interface GraphWorkspaceProps {
   paper: Paper;
-  onNavigate: (route: RouteState) => void;
+  onNavigate: (route: RouteState, graphVisit?: string) => void;
   onNotify: (message: string) => void;
 }
 
 export function GraphWorkspace({ paper, onNavigate, onNotify }: GraphWorkspaceProps) {
-  const [all, setAll] = useState(() => buildCuratedStarNodes(paper));
-  const [loading, setLoading] = useState(paper.source !== 'curated');
-  const [layout, setLayout] = useState<Layout>('orbit');
-  const [filter, setFilter] = useState<Relation | 'all'>('all');
-  const [selected, setSelected] = useState(paper.id);
+  const visit = useGraphVisit();
+  const [pair, setPair] = useState<Pair | null>(visit.pair ?? null);
+  const [slot, setSlot] = useState<keyof Pair>(visit.slot ?? 'b');
+  const [previewStep, setPreviewStep] = useState<number | null>(null);
+  const [fitRequest, setFitRequest] = useState(0);
+  const [all, setAll] = useState(() => visit.loadedNodes ?? buildCuratedStarNodes(paper));
+  const [loading, setLoading] = useState(paper.source !== 'curated' && !visit.loadedNodes);
+  const [layout, setLayout] = useState<Layout>(visit.layout);
+  const [filter, setFilter] = useState<Relation | 'all'>(visit.filter ?? 'all');
+  const [selected, setSelected] = useState(visit.selected ?? paper.id);
   const [hover, setHover] = useState<string | null>(null);
   const [focusRequest, setFocusRequest] = useState<{ id: string } | null>(null);
-  const [expanded, setExpanded] = useState(false);
+  const [expanded, setExpanded] = useState(visit.expanded);
   const [sheet, setSheet] = useState(false);
   const [list, setList] = useState(false);
   const [authors, setAuthors] = useState(false);
   const [find, setFind] = useState('');
   const panel = useRef<HTMLDivElement>(null);
+  const sheetTop = useRef<number | null>(null);
+  const peekStart = useRef<number | null>(null);
   const openSheet = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
-    if (paper.source === 'curated') return;
+    if (paper.source === 'curated' || visit.loadedNodes) return;
     let active = true;
     const controller = new AbortController();
     const deadline = window.setTimeout(() => controller.abort(), 12000);
@@ -61,6 +77,7 @@ export function GraphWorkspace({ paper, onNavigate, onNotify }: GraphWorkspacePr
       fetchLiveRelatedPapers(paper, controller.signal)
         .then((next) => {
           if (!active) return;
+          if (next.length && !controller.signal.aborted) visit.loadedNodes = next;
           setAll(next);
           setFilter((current) => (next.some((n) => n.relation === current) ? current : 'all'));
         })
@@ -75,11 +92,32 @@ export function GraphWorkspace({ paper, onNavigate, onNotify }: GraphWorkspacePr
       window.clearTimeout(start);
       window.clearTimeout(deadline);
     };
-  }, [paper]);
+  }, [paper, visit]);
 
+  const path = useMemo(() => (pair ? findReadingPath(paper, all, pair.a, pair.b) : []), [paper, all, pair]);
+  const comparing = path.length > 0;
+  const papers = useMemo(() => [paper, ...all.map((node) => node.paper)], [paper, all]);
+  useLayoutEffect(() => {
+    Object.assign(visit, { layout, filter, selected, expanded, pair, slot });
+    if (history.state?.graphVisit !== visit.key || (pair && loading && !comparing)) return;
+    const params = new URLSearchParams();
+    if (pair && comparing) {
+      params.set('a', pair.a);
+      params.set('b', pair.b);
+      if (layout === 'time') params.set('layout', layout);
+    }
+    const hash = buildHash({ page: 'paper', id: paper.id }) + (params.size ? '?' + params : '');
+    if (location.hash !== hash) history.replaceState(history.state, '', hash);
+  }, [visit, layout, filter, selected, expanded, pair, slot, comparing, loading, paper.id]);
+  useEffect(() => {
+    if (pair && !loading && !comparing) {
+      setPair(null);
+      onNotify('对比论文暂未出现在这张星图中');
+    }
+  }, [pair, loading, comparing, onNotify]);
   const nodes = useMemo(
-    () => (filter === 'all' ? all : all.filter((n) => n.relation === filter)),
-    [all, filter]
+    () => (comparing || filter === 'all' ? all : all.filter((n) => n.relation === filter)),
+    [all, filter, comparing]
   );
   const meta = nodes.find((n) => n.id === selected);
   const item = meta?.paper || paper;
@@ -91,7 +129,38 @@ export function GraphWorkspace({ paper, onNavigate, onNotify }: GraphWorkspacePr
       .includes(find.trim().toLowerCase())
   );
 
+  function compare(next: Pair, open = false) {
+    setList(false);
+    setPair(next);
+    setHover(null);
+    setPreviewStep(null);
+    if (open) {
+      setSheet(true);
+    }
+  }
+  function startCompare(open = false) {
+    if (!nodes.length) return;
+    setSlot('b');
+    compare({ a: paper.id, b: meta?.id || nodes[0].id }, open);
+  }
+  function stopComparing() {
+    setPair(null);
+    setPreviewStep(null);
+    setHover(null);
+  }
+  function pick(id: string) {
+    if (!comparing || !pair) return choose(id);
+    if (id === pair.a || id === pair.b) {
+      setSlot(id === pair.a ? 'a' : 'b');
+    } else {
+      compare({ ...pair, [slot]: id });
+    }
+  }
   function choose(id: string, focus = false) {
+    if (comparing) {
+      stopComparing();
+      if (id !== paper.id && !all.some((n) => n.id === id && n.relation === filter)) setFilter('all');
+    }
     setSelected(id);
     setAuthors(false);
     setList(false);
@@ -99,8 +168,12 @@ export function GraphWorkspace({ paper, onNavigate, onNotify }: GraphWorkspacePr
     if (focus) setFocusRequest({ id });
   }
   function pivot(id: string) {
-    if (id !== paper.id) onNavigate({ page: 'paper', id });
+    if (id !== paper.id) onNavigate({ page: 'paper', id }, nextVisit(visit, paper));
     else choose(id, true);
+  }
+  function openDetails() {
+    setSheet(true);
+    setList(false);
   }
   function closeSheet() {
     setSheet(false);
@@ -109,11 +182,12 @@ export function GraphWorkspace({ paper, onNavigate, onNotify }: GraphWorkspacePr
   }
   useEffect(() => {
     panel.current?.scrollTo(0, 0);
-  }, [item.id, list]);
+  }, [item.id, list, pair]);
   useEffect(() => {
     function key(e: KeyboardEvent) {
       if (e.key === 'Escape') {
         if (sheet) closeSheet();
+        else if (comparing) stopComparing();
         else if (expanded) setExpanded(false);
         else if (list) setList(false);
         else setSelected(paper.id);
@@ -121,12 +195,12 @@ export function GraphWorkspace({ paper, onNavigate, onNotify }: GraphWorkspacePr
     }
     window.addEventListener('keydown', key);
     return () => window.removeEventListener('keydown', key);
-  }, [sheet, expanded, list, paper.id]);
+  }, [sheet, expanded, list, paper.id, comparing]);
 
-  const copy = async () => {
+  const copy = async (link = false) => {
     try {
-      await navigator.clipboard.writeText(formatBibTeX(item));
-      onNotify('已复制 BibTeX');
+      await navigator.clipboard.writeText(link ? location.href : formatBibTeX(item));
+      onNotify(link ? '已复制对比链接' : '已复制 BibTeX');
     } catch {
       onNotify('复制失败，请检查剪贴板权限');
     }
@@ -140,6 +214,7 @@ export function GraphWorkspace({ paper, onNavigate, onNotify }: GraphWorkspacePr
         <button className="ws-title" onClick={() => choose(paper.id, true)} title={paper.title}>
           {paper.title}
         </button>
+        <ExplorationTrail trail={visit.trail} current={paper} />
         <div className="ws-layout" role="group" aria-label="图谱布局">
           <button aria-pressed={layout === 'orbit'} onClick={() => setLayout('orbit')}>
             <Orbit size={16} />
@@ -164,28 +239,48 @@ export function GraphWorkspace({ paper, onNavigate, onNotify }: GraphWorkspacePr
         </button>
       </header>
       <section className="ws-map" aria-label="交互星图">
-        <div className="ws-options" role="group" aria-label="筛选关联类型">
-          <button aria-pressed={filter === 'all'} onClick={() => setFilter('all')}>
-            全部 <span>{all.length}</span>
-          </button>
-          {(Object.keys(relations) as Relation[]).map((rel) => {
-            const n = all.filter((node) => node.relation === rel).length;
-            if (!n) return null;
-            return (
-              <button
-                key={rel}
-                aria-pressed={filter === rel}
-                onClick={() => {
-                  setFilter(rel);
-                  if (meta?.relation !== rel) choose(paper.id);
-                }}
-              >
-                {relations[rel]} <span>{n}</span>
-              </button>
-            );
-          })}
-        </div>
+        {pair && comparing ? (
+          <PairControls
+            pair={pair}
+            papers={papers}
+            slot={slot}
+            onSlot={setSlot}
+            onChange={compare}
+            onFocus={() => setFitRequest((n) => n + 1)}
+            onClose={stopComparing}
+          />
+        ) : (
+          <div className="ws-options" role="group" aria-label="筛选关联类型">
+            <button aria-pressed={filter === 'all'} onClick={() => setFilter('all')}>
+              全部 <span>{all.length}</span>
+            </button>
+            {(Object.keys(relations) as Relation[]).map((rel) => {
+              const n = all.filter((node) => node.relation === rel).length;
+              if (!n) return null;
+              return (
+                <button
+                  key={rel}
+                  aria-pressed={filter === rel}
+                  onClick={() => {
+                    setFilter(rel);
+                    if (meta?.relation !== rel) choose(paper.id);
+                  }}
+                >
+                  {relations[rel]} <span>{n}</span>
+                </button>
+              );
+            })}
+          </div>
+        )}
         <StarConstellation
+          visit={visit}
+          path={path}
+          previewStep={previewStep}
+          fitRequest={fitRequest}
+          onCompare={(a, b) => {
+            setSlot('b');
+            compare({ a, b });
+          }}
           origin={paper}
           nodes={nodes}
           layout={layout}
@@ -194,30 +289,55 @@ export function GraphWorkspace({ paper, onNavigate, onNotify }: GraphWorkspacePr
           hoveredId={hover}
           onHover={setHover}
           focusRequest={focusRequest}
-          onSelect={(id) => choose(id)}
+          onSelect={pick}
           onPivot={pivot}
         />
       </section>
       <div className="ws-peek">
         <button
           ref={openSheet}
-          onClick={() => {
-            setSheet(true);
-            setList(false);
+          onClick={openDetails}
+          onTouchStart={(e) => {
+            peekStart.current = e.touches.length === 1 ? e.touches[0].clientY : null;
           }}
-          aria-label="展开论文详情"
+          onTouchEnd={(e) => {
+            if (peekStart.current !== null && peekStart.current - e.changedTouches[0].clientY > 32)
+              openDetails();
+            peekStart.current = null;
+          }}
+          aria-label={comparing ? '展开对比结果' : '展开论文详情'}
         >
           <span>
             <small>
-              {meta ? relations[meta.relation] : '中心论文'} · {item.year}
+              {comparing
+                ? '论文对比 · 点选节点替换 ' + slot.toUpperCase()
+                : (meta ? relations[meta.relation] : '中心论文') + ' · ' + item.year}
             </small>
-            <strong aria-live="polite">{item.title}</strong>
+            <strong aria-live="polite">
+              {comparing
+                ? path[0].from.authors[0] + ' ↔ ' + path[path.length - 1].to.authors[0]
+                : item.title}
+            </strong>
           </span>
           <ChevronUp size={17} />
         </button>
         <button
+          className="ws-compare-shortcut"
+          disabled={!nodes.length}
+          aria-pressed={comparing}
+          aria-label="论文对比"
+          onClick={() => {
+            if (comparing) setSheet(true);
+            else startCompare(true);
+          }}
+        >
+          <GitCompareArrows size={17} />
+          <span>对比</span>
+        </button>
+        <button
           aria-label="打开关联清单"
           onClick={() => {
+            stopComparing();
             setSheet(true);
             setList(true);
           }}
@@ -227,19 +347,74 @@ export function GraphWorkspace({ paper, onNavigate, onNotify }: GraphWorkspacePr
       </div>
       {sheet && <button className="ws-scrim" onClick={closeSheet} aria-label="收起面板" />}
       <aside className="ws-panel" aria-label="论文信息">
-        <div className="ws-tabs">
-          <button aria-pressed={!list} onClick={() => setList(false)}>
+        <div
+          className="ws-tabs"
+          onTouchStart={(e) => {
+            if (sheet && e.touches.length === 1) sheetTop.current = e.touches[0].clientY;
+          }}
+          onTouchMove={(e) => {
+            if (sheetTop.current === null) return;
+            const sheetElement = e.currentTarget.parentElement!;
+            const distance = Math.max(0, e.touches[0].clientY - sheetTop.current);
+            sheetElement.style.translate = '0 ' + distance + 'px';
+          }}
+          onTouchCancel={(e) => {
+            sheetTop.current = null;
+            e.currentTarget.parentElement!.style.translate = '';
+          }}
+          onTouchEnd={(e) => {
+            if (sheetTop.current === null) return;
+            const distance = e.changedTouches[0].clientY - sheetTop.current;
+            sheetTop.current = null;
+            const sheetElement = e.currentTarget.parentElement!;
+            sheetElement.style.translate = '';
+            if (distance > Math.min(88, sheetElement.offsetHeight * 0.2)) closeSheet();
+            else if (distance > 0 && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+              sheetElement.animate([{ translate: '0 ' + distance + 'px' }, { translate: '0 0' }], {
+                duration: 180,
+                easing: 'ease-out',
+              });
+            }
+          }}
+        >
+          <button
+            aria-pressed={!list && !comparing}
+            onClick={() => {
+              stopComparing();
+              setList(false);
+            }}
+          >
             论文详情
           </button>
-          <button aria-pressed={list} onClick={() => setList(true)}>
+          <button
+            aria-pressed={list}
+            onClick={() => {
+              stopComparing();
+              setList(true);
+            }}
+          >
             关联清单 <span>{nodes.length}</span>
+          </button>
+          <button
+            disabled={!nodes.length}
+            aria-pressed={comparing}
+            onClick={() => (comparing ? stopComparing() : startCompare())}
+          >
+            论文对比
           </button>
           <button className="ws-close ws-tool" aria-label="关闭面板" onClick={closeSheet}>
             <X size={18} />
           </button>
         </div>
         <div className="ws-scroll" ref={panel}>
-          {list ? (
+          {comparing ? (
+            <PaperComparison
+              path={path}
+              onPreview={setPreviewStep}
+              onInspect={(id) => choose(id, true)}
+              onCopy={() => copy(true)}
+            />
+          ) : list ? (
             <div className="ws-list">
               <input
                 type="search"
@@ -340,7 +515,7 @@ export function GraphWorkspace({ paper, onNavigate, onNotify }: GraphWorkspacePr
                     代码 <ArrowUpRight size={14} />
                   </a>
                 )}
-                <button onClick={copy} aria-label="复制 BibTeX">
+                <button onClick={() => copy()} aria-label="复制 BibTeX">
                   <Copy size={13} /> BibTeX
                 </button>
               </div>

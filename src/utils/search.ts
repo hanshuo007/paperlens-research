@@ -846,6 +846,12 @@ function commonTerms(a: Paper, b: Paper): string[] {
   return shared;
 }
 
+export { commonTerms as sharedGraphTerms };
+
+function termLabel(terms: string[]): string {
+  return '共同关键词：' + terms.slice(0, 3).join('、');
+}
+
 function sameWork(a: Paper, b: Paper): boolean {
   if (a.id === b.id || (a.doi && b.doi && a.doi.toLowerCase() === b.doi.toLowerCase())) return true;
   const normalize = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
@@ -917,7 +923,7 @@ export function buildCuratedStarNodes(paper: Paper): StarLinkNode[] {
       label = note;
       strength = outgoing >= 0 ? 0.98 - outgoing * 0.01 : 0.86;
     } else if (sharedConcepts.length) {
-      label = '共同关键词：' + sharedConcepts.slice(0, 3).join('、');
+      label = termLabel(sharedConcepts);
       strength = Math.min(0.8, 0.6 + sharedConcepts.length * 0.06);
     } else {
       // Only follow an actual two-step path. Never fill a sparse graph by
@@ -955,6 +961,55 @@ export function buildStarGraphEdges(origin: Paper, nodes: StarLinkNode[]): StarG
   return edges.concat(clusters.sort((a, b) => b.weight - a.weight).slice(0, 26));
 }
 
+export interface ReadingPathStep {
+  from: Paper;
+  to: Paper;
+  label: string;
+}
+
+/** Follow only links drawn on this graph, including its cluster-edge limit. */
+export function findReadingPath(
+  origin: Paper, nodes: StarLinkNode[], from: string, to: string
+): ReadingPathStep[] {
+  if (from === to) return [];
+  const papers = [origin, ...nodes.map((node) => node.paper)];
+  const start = papers.find((p) => p.id === from);
+  const end = papers.find((p) => p.id === to);
+  if (!start || !end) return [];
+
+  const edges = buildStarGraphEdges(origin, nodes);
+  function neighbors(id: string) {
+    const adjacent = new Map<string, number>();
+    for (const { source, target, weight } of edges) {
+      if (source === id) adjacent.set(target, weight);
+      if (target === id) adjacent.set(source, weight);
+    }
+    return adjacent;
+  }
+  function step(a: Paper, b: Paper): ReadingPathStep {
+    const satellite = a === origin ? b : b === origin ? a : undefined;
+    const note = satellite && nodes.find((node) => node.id === satellite.id)?.label;
+    return { from: a, to: b, label: note || directNote(a, b) || termLabel(commonTerms(a, b)) };
+  }
+
+  // Every satellite touches the center. The shortest route is either a direct
+  // edge or two hops. Prefer the strongest sum of weights among equal routes.
+  const left = neighbors(from);
+  if (left.has(to)) return [step(start, end)];
+  const right = neighbors(to);
+  let bridge: Paper | undefined;
+  let best = -Infinity;
+  for (const candidate of papers) {
+    const first = left.get(candidate.id);
+    const second = right.get(candidate.id);
+    if (first !== undefined && second !== undefined && first + second > best) {
+      best = first + second;
+      bridge = candidate;
+    }
+  }
+  return bridge ? [step(start, bridge), step(bridge, end)] : [];
+}
+
 export async function fetchLiveRelatedPapers(paper: Paper, signal?: AbortSignal): Promise<StarLinkNode[]> {
   const local = buildCuratedStarNodes(paper);
   if (paper.source === 'curated') return local;
@@ -970,7 +1025,7 @@ export async function fetchLiveRelatedPapers(paper: Paper, signal?: AbortSignal)
       if (!sharedConcepts.length) continue;
       online.push({
         id: candidate.id, paper: candidate, relation: relationOf(paper, candidate),
-        label: '共同关键词：' + sharedConcepts.slice(0, 3).join('、'),
+        label: termLabel(sharedConcepts),
         sharedConcepts, strength: Math.min(0.84, 0.56 + sharedConcepts.length * 0.08),
       });
     }

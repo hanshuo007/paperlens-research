@@ -12,7 +12,7 @@ interface PaperShowcasePageProps {
   paperId: string;
   read?: boolean;
   theme: 'light' | 'dark';
-  onNavigate: (route: RouteState) => void;
+  onNavigate: (route: RouteState, graphVisit?: string) => void;
   onNotify: (msg: string) => void;
 }
 

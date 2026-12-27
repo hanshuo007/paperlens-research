@@ -1,12 +1,18 @@
 import { CircleHelp, Focus, Minus, Pause, Play, Plus, X } from 'lucide-react';
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useGraphCamera } from '../../hooks/useGraphCamera';
+import type { GraphVisit } from '../../hooks/useGraphVisit';
 import type { Paper } from '../../types/paper';
-import { buildStarGraphEdges, type StarLinkNode } from '../../utils/search';
+import { buildStarGraphEdges, type StarLinkNode, type ReadingPathStep } from '../../utils/search';
 import { surname } from './AtlasPlate';
-import { edgePath, graphFrame, layoutGraph, type Layout, type Positions } from './graphLayout';
+import { edgePath, graphFrame, layoutGraph, readingCurve, type Layout, type Positions } from './graphLayout';
 
 interface StarConstellationProps {
+  visit: GraphVisit;
+  path: ReadingPathStep[];
+  previewStep: number | null;
+  fitRequest: number;
+  onCompare: (a: string, b: string) => void;
   origin: Paper;
   nodes: StarLinkNode[];
   layout: Layout;
@@ -20,14 +26,29 @@ interface StarConstellationProps {
 }
 
 // Tween world coordinates so paths follow the nodes throughout a layout change.
-function useMotion(target: Positions) {
+function useMotion(target: Positions, incoming: Positions | undefined, origin: string, measured: boolean) {
+  const startPoints = useRef(incoming);
   const [points, setPoints] = useState(target);
   const last = useRef(target);
   useLayoutEffect(() => {
-    const from = last.current;
+    let from = last.current;
+    const entry = startPoints.current;
+    if (measured && entry?.[origin] && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      // Shared papers keep their previous screen coordinates. Newly visible
+      // papers fan out around the node that the reader just made the center.
+      from = {};
+      for (const [id, end] of Object.entries(target)) {
+        const a = entry[origin];
+        from[id] = entry[id] ?? { x: a.x + (end.x - a.x) * 0.2, y: a.y + (end.y - a.y) * 0.2 };
+      }
+      last.current = from;
+      setPoints(from);
+      startPoints.current = undefined;
+    }
     if (
       from === target ||
-      Object.values(from)[0]?.x === 0 ||
+      !measured ||
+      (!entry && Object.values(from)[0]?.x === 0) ||
       window.matchMedia('(prefers-reduced-motion: reduce)').matches
     ) {
       last.current = target;
@@ -50,7 +71,7 @@ function useMotion(target: Positions) {
     }
     frame = requestAnimationFrame(step);
     return () => cancelAnimationFrame(frame);
-  }, [target]);
+  }, [target, measured, origin]);
   return points;
 }
 
@@ -80,6 +101,11 @@ const Graticule = memo(function Graticule({ width, height }: { width: number; he
 });
 
 export function StarConstellation({
+  visit,
+  path,
+  previewStep,
+  fitRequest,
+  onCompare,
   origin,
   nodes,
   layout,
@@ -93,22 +119,40 @@ export function StarConstellation({
 }: StarConstellationProps) {
   const [size, setSize] = useState({ width: 0, height: 0 });
   const { width, height } = size;
+  const comparing = path.length > 0;
+  const chain = useMemo(
+    () => (path.length ? [path[0].from.id, ...path.map((step) => step.to.id)] : []),
+    [path]
+  );
+  const [line, setLine] = useState<number | null>(null);
   const [help, setHelp] = useState(false);
   const [pointed, setPointed] = useState<string | null>(null);
   const papers = useMemo(() => [origin, ...nodes.map((n) => n.paper)], [origin, nodes]);
   const edges = useMemo(() => buildStarGraphEdges(origin, nodes), [origin, nodes]);
   const years = useMemo(() => [...new Set(papers.map((p) => p.year))].sort((a, b) => a - b), [papers]);
-  const [cursor, setCursor] = useState<number | null>(null);
+  const [cursor, setCursor] = useState<number | null>(() => {
+    const index = years.indexOf(visit.year ?? -1);
+    return index >= 0 ? index : null;
+  });
   const [playing, setPlaying] = useState(false);
   const yearIndex = cursor ?? years.length - 1;
   const until = years[yearIndex] || years.at(-1)!;
   const later = new Set(papers.filter((p) => p.year > until).map((p) => p.id));
-  const canPlay = layout === 'time' && years.length > 1;
+  const canPlay = layout === 'time' && years.length > 1 && !comparing;
   function endPlayback() {
     setPlaying(false);
     setCursor(null);
   }
-  useEffect(endPlayback, [layout, years, focusRequest]);
+  const playbackKey = [layout, comparing, ...years].join('/');
+  const lastPlayback = useRef({ key: playbackKey, focus: focusRequest });
+  useLayoutEffect(() => {
+    const previous = lastPlayback.current;
+    if (previous.key !== playbackKey || previous.focus !== focusRequest) {
+      endPlayback();
+      setLine(null);
+      lastPlayback.current = { key: playbackKey, focus: focusRequest };
+    }
+  }, [playbackKey, focusRequest]);
   useEffect(() => {
     if (!playing) return;
     if (yearIndex >= years.length - 1) {
@@ -120,9 +164,18 @@ export function StarConstellation({
   }, [yearIndex, playing, years]);
   const minYear = Math.min(...years);
   const maxYear = Math.max(...years);
+  const resetKey = [width, height, layout, ...papers.map((p) => p.id)].join('|');
   const { svgRef, handlers, camera, offsets, dragging, zoomBy, restoreScale, reset, focusAt } =
     useGraphCamera({
-      resetKey: [width, height, layout, ...papers.map((p) => p.id)].join('|'),
+      resetKey,
+      restored: visit.view?.key === resetKey ? visit.view.value : undefined,
+      onEdge: (i) => {
+        const edge = edges[i];
+        if (!edge || later.has(edge.source) || later.has(edge.target)) return;
+        endPlayback();
+        setLine(null);
+        onCompare(edge.source, edge.target);
+      },
       onSelect: (id) => {
         if (later.has(id)) endPlayback();
         else setPlaying(false);
@@ -131,7 +184,7 @@ export function StarConstellation({
       onPivot,
       onClear: () => {
         setHelp(false);
-        onSelect(origin.id);
+        if (!comparing) onSelect(origin.id);
       },
     });
 
@@ -148,7 +201,7 @@ export function StarConstellation({
     () => layoutGraph(origin, nodes, layout, width, height),
     [origin, nodes, layout, width, height]
   );
-  const positions = useMotion(target);
+  const positions = useMotion(target, visit.incoming, origin.id, width > 0);
   const lastFocus = useRef(focusRequest);
   useLayoutEffect(() => {
     if (!focusRequest || focusRequest === lastFocus.current) return;
@@ -158,6 +211,28 @@ export function StarConstellation({
     if (p) focusAt(p.x + (d?.x || 0), p.y + (d?.y || 0), Math.max(1, camera.k));
   }, [focusRequest, focusAt, camera.k, target, offsets]);
 
+  const lastFit = useRef(fitRequest);
+  useLayoutEffect(() => {
+    if (!chain.length || !width || lastFit.current === fitRequest) return;
+    lastFit.current = fitRequest;
+    const group = chain.map((id) => ({
+      x: target[id].x + (offsets[id]?.x ?? 0),
+      y: target[id].y + (offsets[id]?.y ?? 0),
+    }));
+    const xs = group.map((q) => q.x);
+    const ys = group.map((q) => q.y);
+    const left = Math.min(...xs),
+      right = Math.max(...xs);
+    const top = Math.min(...ys),
+      bottom = Math.max(...ys);
+    const k = Math.min(
+      1.85,
+      (width - 112) / Math.max(1, right - left),
+      (height - 114) / Math.max(1, bottom - top)
+    );
+    focusAt((left + right) / 2, (top + bottom) / 2, k);
+  }, [fitRequest, chain, target, offsets, width, height, focusAt]);
+  const edgePreview = !dragging && line !== null && !playing && !comparing ? edges[line] : undefined;
   const active = dragging ? selectedId : hoveredId || selectedId;
   const inspect = active !== origin.id && !later.has(active) && !playing;
   const nearby = new Set([active]);
@@ -174,13 +249,24 @@ export function StarConstellation({
     points[p.id] = { x: camera.x + k * (q.x + (d?.x || 0)), y: camera.y + k * (q.y + (d?.y || 0)) };
   }
 
+  useLayoutEffect(() => {
+    if (!width || !height) return;
+    visit.incoming = undefined;
+    visit.points = points;
+    visit.view = { key: resetKey, value: { camera, offsets } };
+    visit.year = cursor === null ? undefined : until;
+  });
+
   const maxCites = Math.max(1, ...papers.map((q) => q.cites));
   const radius = (p: Paper) => {
     const size = p.id === origin.id ? 26 : 7 + 15 * Math.pow(p.cites / maxCites, 0.32);
-    return size * (height < 280 ? 0.62 : narrow ? 0.73 : 1) * Math.sqrt(k);
+    const r = size * (height < 280 ? 0.62 : narrow ? 0.73 : 1) * Math.sqrt(k);
+    return comparing && (p.id === chain[0] || p.id === chain.at(-1)) ? Math.max(11, r) : r;
   };
   const peek =
     !dragging &&
+    !edgePreview &&
+    !comparing &&
     pointed &&
     !later.has(pointed) &&
     pointed === hoveredId &&
@@ -192,7 +278,30 @@ export function StarConstellation({
     const { x, y } = points[p.id];
     return { x, y, w: r, h: r };
   });
-  const priority = (id: string) => (id === active ? 3 : id === origin.id ? 2 : id === selectedId ? 1 : 0);
+  const curves = path.map(({ from, to }) => {
+    const a = points[from.id],
+      b = points[to.id];
+    const obstacles = occupied.slice(0, papers.length);
+    const bend =
+      from.id < to.id
+        ? readingCurve(a, b, obstacles, width, height)
+        : -readingCurve(b, a, obstacles, width, height);
+    // Reserve small sections of the path so author labels favor its free side.
+    const steps = Math.min(90, Math.ceil(Math.hypot(a.x - b.x, a.y - b.y) / 10));
+    for (let i = 1; i < steps; i++) {
+      const t = i / steps;
+      const shift = 2 * t * (1 - t) * bend;
+      occupied.push({
+        x: a.x + (b.x - a.x) * t - (b.y - a.y) * shift,
+        y: a.y + (b.y - a.y) * t + (b.x - a.x) * shift,
+        w: 3,
+        h: 3,
+      });
+    }
+    return edgePath(a, b, bend);
+  });
+  const priority = (id: string) =>
+    chain.includes(id) ? 4 : id === active ? 3 : id === origin.id ? 2 : id === selectedId ? 1 : 0;
   const ordered = papers.slice().sort((a, b) => priority(b.id) - priority(a.id));
   const labels = new Map<string, { x: number; y: number; name: string; year: boolean }>();
   for (const p of ordered) {
@@ -218,6 +327,30 @@ export function StarConstellation({
       labels.set(p.id, { x: lx, y: ly, name: text, year });
       break;
     }
+  }
+
+  function moveFocus(id: string, direction: string) {
+    const { x, y } = points[id];
+    const axis = direction === 'ArrowLeft' || direction === 'ArrowRight' ? 'x' : 'y';
+    const sign = direction === 'ArrowLeft' || direction === 'ArrowUp' ? -1 : 1;
+    let best = Infinity;
+    let next = '';
+    for (const [other, p] of Object.entries(points)) {
+      const dx = p.x - x,
+        dy = p.y - y;
+      const along = sign * (axis === 'x' ? dx : dy);
+      if (along <= 0 || later.has(other)) continue;
+      const distance = Math.hypot(dx, dy);
+      const cost = distance * (2.5 - (1.5 * along) / distance);
+      if (cost < best) {
+        next = other;
+        best = cost;
+      }
+    }
+    if (next)
+      svgRef.current
+        ?.querySelector<SVGGElement>('[data-node-id="' + CSS.escape(next) + '"]')
+        ?.focus({ preventScroll: true });
   }
 
   function hover(id: string | null) {
@@ -247,7 +380,10 @@ export function StarConstellation({
           ref={svgRef}
           className={`sg-svg ${dragging ? 'is-dragging' : ''}`}
           {...handlers}
-          onPointerLeave={() => hover(null)}
+          onPointerLeave={() => {
+            hover(null);
+            setLine(null);
+          }}
           aria-label={layout === 'time' ? '按发表年份排序的论文' : '论文关系星图'}
         >
           {width > 0 && (
@@ -272,29 +408,75 @@ export function StarConstellation({
                 {edges.map((e, i) => {
                   const incident = e.source === active || e.target === active;
                   const primary = e.kind === 'origin';
+                  const faded = later.has(e.source) || later.has(e.target);
+                  const step = path.findIndex(
+                    ({ from, to }) =>
+                      (e.source === from.id && e.target === to.id) ||
+                      (e.target === from.id && e.source === to.id)
+                  );
+                  const tracing = step >= 0;
+                  const highlight = tracing && (previewStep === null || previewStep === step);
+                  const hoverEdge = e === edgePreview;
+                  const d =
+                    curves[step] ??
+                    edgePath(points[e.source], points[e.target], (i % 2 ? -1 : 1) * (primary ? 0.07 : 0.16));
+                  const opacity = faded
+                    ? 0.035
+                    : hoverEdge
+                      ? 1
+                      : comparing
+                        ? highlight
+                          ? 0.95
+                          : tracing
+                            ? 0.36
+                            : 0.09
+                        : inspect
+                          ? incident
+                            ? 0.95
+                            : 0.082
+                          : primary
+                            ? 0.52
+                            : 0.28;
                   return (
-                    <path
-                      key={e.source + e.target}
-                      d={edgePath(
-                        points[e.source],
-                        points[e.target],
-                        (i % 2 ? -1 : 1) * (primary ? 0.07 : 0.16)
+                    <g key={e.source + e.target}>
+                      <path
+                        d={d}
+                        stroke={incident || tracing || hoverEdge ? 'var(--brand)' : 'var(--ink-secondary)'}
+                        strokeWidth={
+                          highlight || hoverEdge ? 2.5 : inspect && incident ? 1.9 : 0.65 + e.weight * 0.65
+                        }
+                        strokeOpacity={opacity}
+                        strokeDasharray={!tracing && e.weight < 0.6 ? '4 4' : undefined}
+                        pointerEvents="none"
+                      />
+                      {tracing && (
+                        <path
+                          key={chain.join('/') + step}
+                          className="sg-trace"
+                          pathLength="1"
+                          d={d}
+                          stroke="var(--action-bg)"
+                          strokeWidth="2"
+                          strokeLinecap="round"
+                          style={{ animationDelay: step * 380 + 'ms' }}
+                          pointerEvents="none"
+                        />
                       )}
-                      stroke={incident ? 'var(--brand)' : 'var(--ink-secondary)'}
-                      strokeWidth={inspect && incident ? 1.9 : 0.65 + e.weight * 0.65}
-                      strokeOpacity={
-                        later.has(e.source) || later.has(e.target)
-                          ? 0.035
-                          : inspect
-                            ? incident
-                              ? 0.95
-                              : 0.082
-                            : primary
-                              ? 0.52
-                              : 0.28
-                      }
-                      strokeDasharray={e.weight < 0.6 ? '4 4' : undefined}
-                    />
+                      {!faded && !comparing && !playing && (
+                        <path
+                          className="sg-hit"
+                          data-edge={i}
+                          d={d}
+                          stroke="transparent"
+                          strokeWidth="10"
+                          pointerEvents="stroke"
+                          onPointerEnter={(ev) => {
+                            if (ev.pointerType === 'mouse' && !dragging) setLine(i);
+                          }}
+                          onPointerLeave={() => setLine(null)}
+                        />
+                      )}
+                    </g>
                   );
                 })}
               </g>
@@ -302,8 +484,15 @@ export function StarConstellation({
                 const { x, y } = points[p.id];
                 const r = radius(p);
                 const isOrigin = p.id === origin.id;
-                const isSelected = p.id === selectedId;
-                const isActive = p.id === active;
+                const marker = p.id === chain[0] ? 'A' : p.id === chain.at(-1) ? 'B' : null;
+                const onPath = chain.includes(p.id);
+                const isSelected = comparing ? !!marker : p.id === selectedId;
+                const isActive = comparing ? onPath || p.id === hoveredId : p.id === active;
+                const dimmed = comparing
+                  ? !isActive
+                  : edgePreview
+                    ? p.id !== edgePreview.source && p.id !== edgePreview.target
+                    : inspect && !nearby.has(p.id) && !isSelected;
                 const yearIndex = Math.round(((p.year - minYear) / (maxYear - minYear || 1)) * 4);
                 const label = labels.get(p.id);
                 return (
@@ -312,10 +501,10 @@ export function StarConstellation({
                     data-node-id={p.id}
                     role="button"
                     aria-pressed={isSelected}
-                    aria-label={`${p.title}，${p.year}`}
+                    aria-label={(marker ? marker + ' · ' : '') + p.title + '，' + p.year}
                     tabIndex={0}
                     className={`sg-node ${isOrigin ? 'is-origin' : ''} ${isActive || isSelected ? 'is-active' : ''}`}
-                    opacity={later.has(p.id) ? 0.12 : inspect && !nearby.has(p.id) && !isSelected ? 0.34 : 1}
+                    opacity={later.has(p.id) ? 0.12 : dimmed ? (comparing ? 0.46 : 0.34) : 1}
                     onPointerEnter={(e) => {
                       if (e.pointerType === 'mouse' && !dragging) hover(p.id);
                     }}
@@ -331,6 +520,10 @@ export function StarConstellation({
                     }}
                     onBlur={() => hover(null)}
                     onKeyDown={(e) => {
+                      if (e.key.startsWith('Arrow')) {
+                        e.preventDefault();
+                        moveFocus(p.id, e.key);
+                      }
                       if (e.key === 'Enter' || e.key === ' ') {
                         e.preventDefault();
                         endPlayback();
@@ -352,8 +545,17 @@ export function StarConstellation({
                         strokeOpacity={isSelected || isActive || isOrigin ? 1 : 0}
                         fill="var(--bg)"
                       />
-                      <circle r={r} fill={isOrigin ? 'var(--brand)' : `var(--graph-y${yearIndex})`} />
-                      {isOrigin && <circle r={r * 0.17} fill="var(--bg)" />}
+                      <circle
+                        r={r}
+                        fill={marker || isOrigin ? 'var(--brand)' : `var(--graph-y${yearIndex})`}
+                      />
+                      {marker ? (
+                        <text className="sg-marker" textAnchor="middle" dy=".35em">
+                          {marker}
+                        </text>
+                      ) : (
+                        isOrigin && <circle r={r * 0.17} fill="var(--bg)" />
+                      )}
                     </g>
                     {label && (
                       <text x={label.x} y={label.y + 4} textAnchor="middle">
@@ -367,6 +569,12 @@ export function StarConstellation({
             </>
           )}
         </svg>
+        {edgePreview && !narrow && (
+          <div className="sg-edge-hint">
+            点击连线对比　{surname(papers.find((p) => p.id === edgePreview.source)!)} ↔{' '}
+            {surname(papers.find((p) => p.id === edgePreview.target)!)}
+          </div>
+        )}
         {loading && (
           <div className="sg-status" role="status">
             正在查找关联文献…
@@ -461,7 +669,7 @@ export function StarConstellation({
               {maxYear}
             </>
           )}
-          <span className="sg-size">圆点越大，被引越多</span>
+          <span className="sg-size">{comparing ? '高亮线段为关联路径' : '圆点越大，被引越多'}</span>
         </div>
       </div>
       {help && (
@@ -477,7 +685,11 @@ export function StarConstellation({
             连线表示推荐阅读关系，可能来自编选、共同关键词或中间文献。虚线表示较弱的关联。连线不代表直接引用。
           </p>
           <p>点选查看详情，双击切换中心。拖动圆点调整布局，拖动空白处平移，滚轮或双指缩放。</p>
-          <p>键盘可用 Tab 选点，回车查看，Shift + 回车切换中心，按 0 复位。</p>
+          <p>
+            点击连线对比两端论文。也可以打开论文对比，先选 A 或
+            B，再点图中任意论文替换。点足迹可返回之前的星图。手机上可上滑底栏展开详情，下拉面板顶部收起。
+          </p>
+          <p>键盘可用方向键或 Tab 选点，回车查看，Shift + 回车切换中心，按 0 复位。</p>
         </div>
       )}
     </div>

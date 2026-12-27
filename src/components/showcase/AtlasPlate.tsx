@@ -1,21 +1,140 @@
-import { ArrowUpRight } from 'lucide-react';
-import { memo, useEffect, useMemo, useRef, useState } from 'react';
+import { ArrowUpRight, MoveHorizontal, RotateCcw } from 'lucide-react';
+import { memo, useEffect, useMemo, useRef, useState, type MouseEvent, type PointerEvent } from 'react';
 import type { Paper } from '../../types/paper';
 import { buildCuratedStarNodes, buildStarGraphEdges } from '../../utils/search';
 
 // Positions on the engraved plate, in SVG coordinates. Only paper marks are interactive.
 const marks = [
   [172, 176, 11],
-  [472, 122, 13],
+  [462, 123, 13],
   [531, 316, 10],
-  [216, 391, 9],
-  [90, 334, 7],
-  [329, 72, 8],
+  [242, 408, 9],
+  [90, 322, 7],
+  [311, 72, 8],
   [436, 441, 7],
-  [593, 193, 7],
+  [598, 202, 7],
 ];
 const cx = 348;
 const cy = 261;
+
+// Rotate in the plane of the disc before projecting back to the page. The
+// foreshortening keeps the outermost labels inside the frame at every bearing.
+function turn([x, y, radius]: number[], degrees: number) {
+  const angle = (degrees * Math.PI) / 180;
+  const cos = Math.cos(angle),
+    sin = Math.sin(angle);
+  const u = x - cx,
+    v = (y - cy) / 0.74;
+  const depth = u * sin + v * cos;
+  return [cx + u * cos - v * sin, cy + depth * 0.74, radius * (1 + depth / 1800)];
+}
+
+interface Drag {
+  id: number;
+  angle: number;
+  turning: boolean;
+  x: number;
+  y: number;
+  scale: number;
+  velocity: number;
+  time: number;
+}
+
+function usePlateRotation() {
+  const [angle, setAngle] = useState(0);
+  const [dragging, setDragging] = useState(false);
+  const drag = useRef<Drag | null>(null);
+  const suppressClick = useRef(false);
+  const frame = useRef(0);
+  const destination = useRef(0);
+  useEffect(() => () => cancelAnimationFrame(frame.current), []);
+
+  function settle(to: number, from = angle) {
+    cancelAnimationFrame(frame.current);
+    const target = Math.round(to / 15) * 15;
+    destination.current = target;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches || from === target) {
+      setAngle(target);
+      return;
+    }
+    const start = performance.now();
+    const duration = Math.min(460, 240 + Math.abs(target - from) * 2);
+    function tick(now: number) {
+      const t = Math.max(0, Math.min(1, (now - start) / duration));
+      setAngle(target + (from - target) * (1 - t) ** 3);
+      if (t < 1) frame.current = requestAnimationFrame(tick);
+    }
+    frame.current = requestAnimationFrame(tick);
+  }
+
+  function start(e: PointerEvent<SVGSVGElement>) {
+    if (!e.isPrimary || e.button !== 0 || drag.current) return;
+    cancelAnimationFrame(frame.current);
+    suppressClick.current = false;
+    // Capture on the hit element so a tap still follows the native SVG link.
+    (e.target as Element).setPointerCapture(e.pointerId);
+    drag.current = {
+      id: e.pointerId,
+      angle,
+      turning: false,
+      x: e.clientX,
+      y: e.clientY,
+      scale: 200 / e.currentTarget.getBoundingClientRect().width,
+      velocity: 0,
+      time: e.timeStamp,
+    };
+  }
+
+  function move(e: PointerEvent<SVGSVGElement>) {
+    const d = drag.current;
+    if (!d || d.id !== e.pointerId) return;
+    const dx = e.clientX - d.x;
+    if (!d.turning) {
+      const dy = e.clientY - d.y;
+      if (Math.hypot(dx, dy) < 6) return;
+      // A vertical drag should neither turn the disc nor activate a captured link.
+      suppressClick.current = true;
+      if (Math.abs(dx) < Math.abs(dy)) return;
+      d.turning = true;
+      setDragging(true);
+    }
+    const delta = dx * d.scale;
+    d.velocity = 0.55 * d.velocity + (0.45 * delta) / Math.max(8, e.timeStamp - d.time);
+    d.time = e.timeStamp;
+    d.x = e.clientX;
+    d.angle += delta;
+    setAngle(d.angle);
+  }
+
+  function end(e: PointerEvent<SVGSVGElement>) {
+    const d = drag.current;
+    if (!d || d.id !== e.pointerId) return;
+    drag.current = null;
+    setDragging(false);
+    const coast =
+      e.type === 'pointerup' &&
+      e.timeStamp - d.time < 80 &&
+      !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    settle(d.angle + (coast ? Math.max(-40, Math.min(40, d.velocity * 80)) : 0), d.angle);
+  }
+
+  return {
+    angle,
+    dragging,
+    step: (by: number) => settle(destination.current + by),
+    reset: () => settle(Math.round(angle / 360) * 360),
+    handlers: {
+      onPointerDown: start,
+      onPointerMove: move,
+      onPointerUp: end,
+      onPointerCancel: end,
+      onLostPointerCapture: end,
+      onClickCapture: (e: MouseEvent<SVGSVGElement>) => {
+        if (suppressClick.current && e.detail > 0) e.preventDefault();
+      },
+    },
+  };
+}
 
 export function surname(paper: Paper) {
   const name = paper.authors[0]?.trim().split(/\s+/).at(-1) || paper.title;
@@ -107,17 +226,39 @@ const PlateGrid = memo(function PlateGrid() {
 export function AtlasPlate({ paper, theme }: { paper: Paper; theme: string }) {
   const nodes = useMemo(() => buildCuratedStarNodes(paper).slice(0, marks.length), [paper]);
   const edges = useMemo(() => buildStarGraphEdges(paper, nodes), [paper, nodes]);
+  const { angle, dragging, handlers, step, reset } = usePlateRotation();
+  const turnControl = useRef<HTMLButtonElement>(null);
   const [hover, setHover] = useState<string | null>(null);
-  const active = nodes.find((n) => n.id === hover);
+  const active = !dragging ? nodes.find((n) => n.id === hover) : undefined;
   const papers = [...nodes.map((n) => n.paper), paper];
-  const points = [...marks.slice(0, nodes.length), [cx, cy, 24]];
+  const points = [...marks.slice(0, nodes.length).map((mark) => turn(mark, angle)), [cx, cy, 24]];
   const positions = new Map(papers.map((p, i) => [p.id, points[i]]));
   return (
     <figure className="plate">
-      <div className="plate-art">
+      <div
+        className={`plate-art${dragging ? ' is-turning' : ''}`}
+        onKeyDown={(e) => {
+          if (e.altKey || e.metaKey || e.ctrlKey || dragging) return;
+          if (e.key === 'ArrowLeft') step(-30);
+          else if (e.key === 'ArrowRight') step(30);
+          else if (e.key === 'Home' || e.key === '0') reset();
+          else return;
+          e.preventDefault();
+        }}
+      >
         <Stipple theme={theme} />
-        <svg viewBox="0 0 696 522" aria-label="精选论文星图预览">
+        <svg
+          className="plate-map"
+          viewBox="0 0 696 522"
+          aria-label="精选论文星图预览，左右拖动或按方向键旋转，按 Home 键复位"
+          {...handlers}
+          onDragStart={(e) => e.preventDefault()}
+        >
           <PlateGrid />
+          <g className="plate-bearing" transform={`translate(${cx} ${cy}) rotate(${angle})`} aria-hidden>
+            <path d="M-5 -246 L0 -236 L5 -246Z" fill="currentColor" />
+            <path d="M0 -233V-216" stroke="currentColor" strokeWidth="2" />
+          </g>
           <g key={paper.id} className="anim-fade">
             {edges.map((e) => {
               const [x1, y1] = positions.get(e.source)!;
@@ -126,6 +267,7 @@ export function AtlasPlate({ paper, theme }: { paper: Paper; theme: string }) {
               return (
                 <line
                   key={e.source + e.target}
+                  className="plate-edge"
                   x1={x1}
                   y1={y1}
                   x2={x2}
@@ -145,13 +287,18 @@ export function AtlasPlate({ paper, theme }: { paper: Paper; theme: string }) {
                   href={`#/paper/${encodeURIComponent(p.id)}`}
                   aria-label={`打开星图 ${p.title}`}
                   className={`plate-node ${main ? 'is-origin' : ''}`}
-                  onMouseEnter={() => setHover(p.id)}
-                  onMouseLeave={() => setHover(null)}
-                  onFocus={() => setHover(p.id)}
+                  onPointerEnter={(e) => {
+                    if (e.pointerType !== 'touch') setHover(p.id);
+                  }}
+                  onPointerLeave={() => setHover(null)}
+                  onFocus={(e) => {
+                    if (e.currentTarget.matches(':focus-visible')) setHover(p.id);
+                  }}
                   onBlur={() => setHover(null)}
                 >
                   <g transform={`translate(${x} ${y})`}>
-                    <circle r="26" fill="transparent" />
+                    <circle r="34" fill="transparent" />
+                    <circle className="plate-halo" r={r + 13} fill="none" stroke="currentColor" />
                     <circle r={r + 5} fill="var(--bg)" stroke="currentColor" strokeOpacity={main ? 1 : 0.6} />
                     <circle className="plate-dot" r={r} fill="currentColor" />
                     {main && (
@@ -170,6 +317,30 @@ export function AtlasPlate({ paper, theme }: { paper: Paper; theme: string }) {
             })}
           </g>
         </svg>
+        <button
+          ref={turnControl}
+          type="button"
+          className="plate-turn"
+          aria-label="向右旋转星图"
+          title="左右拖动或按方向键旋转"
+          onClick={() => step(30)}
+        >
+          <MoveHorizontal size={15} /> 旋转
+        </button>
+        {angle % 360 !== 0 && (
+          <button
+            type="button"
+            className="plate-reset"
+            aria-label="重置星图方向"
+            title="重置方向 (Home)"
+            onClick={() => {
+              reset();
+              turnControl.current?.focus({ preventScroll: true });
+            }}
+          >
+            <RotateCcw size={14} /> 复位
+          </button>
+        )}
       </div>
       <figcaption>
         <a href={`#/paper/${encodeURIComponent(active?.id || paper.id)}`}>
