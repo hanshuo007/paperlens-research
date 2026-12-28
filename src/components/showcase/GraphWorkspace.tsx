@@ -12,9 +12,12 @@ import {
   Maximize,
   Minimize,
   Orbit,
+  Search,
   X,
 } from 'lucide-react';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { SavePaper } from '../SavePaper';
+import { useGraphCommands } from '../../hooks/useQuickAccess';
 import { DOMAINS } from '../../data/domains';
 import { nextVisit, useGraphVisit, type Pair } from '../../hooks/useGraphVisit';
 import { ExplorationTrail } from './ExplorationTrail';
@@ -65,7 +68,7 @@ export function GraphWorkspace({ paper, onNavigate, onNotify }: GraphWorkspacePr
   const [find, setFind] = useState('');
   const panel = useRef<HTMLDivElement>(null);
   const sheetTop = useRef<number | null>(null);
-  const peekStart = useRef<number | null>(null);
+  const peekStart = useRef<{ x: number; y: number } | null>(null);
   const openSheet = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
@@ -171,6 +174,20 @@ export function GraphWorkspace({ paper, onNavigate, onNotify }: GraphWorkspacePr
     if (id !== paper.id) onNavigate({ page: 'paper', id }, nextVisit(visit, paper));
     else choose(id, true);
   }
+  function cycle(step: number) {
+    if (comparing && pair) {
+      const other = pair[slot === 'a' ? 'b' : 'a'];
+      const choices = papers.filter((p) => p.id !== other);
+      const index = choices.findIndex((p) => p.id === pair[slot]);
+      const next = choices[(index + step + choices.length) % choices.length];
+      compare({ ...pair, [slot]: next.id });
+      setFitRequest((n) => n + 1);
+    } else {
+      const choices = [paper, ...nodes.map((n) => n.paper)];
+      const index = choices.findIndex((p) => p.id === item.id);
+      choose(choices[(index + step + choices.length) % choices.length].id, true);
+    }
+  }
   function openDetails() {
     setSheet(true);
     setList(false);
@@ -205,6 +222,72 @@ export function GraphWorkspace({ paper, onNavigate, onNotify }: GraphWorkspacePr
       onNotify('复制失败，请检查剪贴板权限');
     }
   };
+  const openSearch = useGraphCommands({
+    papers,
+    locate: (id) => {
+      setSheet(false);
+      setExpanded(false);
+      if (id !== paper.id && !nodes.some((n) => n.id === id)) setFilter('all');
+      choose(id, true);
+    },
+    actions: [
+      {
+        label: layout === 'time' ? '切换到星图' : '切换到时间轴',
+        words: 'graph timeline',
+        run: () => setLayout(layout === 'time' ? 'orbit' : 'time'),
+      },
+      {
+        label: '定位中心论文',
+        words: 'origin center',
+        run: () => {
+          setSheet(false);
+          choose(paper.id, true);
+        },
+      },
+      ...(nodes.length
+        ? [
+            {
+              label: comparing ? '退出论文对比' : '打开论文对比',
+              words: 'compare',
+              run: () => {
+                if (comparing) stopComparing();
+                else {
+                  setExpanded(false);
+                  startCompare(window.matchMedia('(max-width: 1023px)').matches);
+                }
+              },
+            },
+          ]
+        : []),
+      {
+        label: expanded ? '退出专注模式' : '进入专注模式',
+        words: 'focus',
+        run: () => {
+          setSheet(false);
+          setExpanded(!expanded);
+        },
+      },
+      {
+        label: comparing ? '复制对比链接' : '复制所选论文的 BibTeX',
+        words: 'copy',
+        run: () => void copy(comparing),
+      },
+    ],
+  });
+  useEffect(() => {
+    const shortcut = (e: KeyboardEvent) => {
+      if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
+      if (
+        e.target instanceof HTMLElement &&
+        e.target.closest('input, textarea, select, [contenteditable],dialog')
+      )
+        return;
+      e.preventDefault();
+      openSearch();
+    };
+    window.addEventListener('keydown', shortcut);
+    return () => window.removeEventListener('keydown', shortcut);
+  }, [openSearch]);
   return (
     <main className={`ws-shell ${expanded ? 'is-expanded' : ''} ${sheet ? 'sheet-open' : ''}`}>
       <header className="ws-top">
@@ -214,6 +297,11 @@ export function GraphWorkspace({ paper, onNavigate, onNotify }: GraphWorkspacePr
         <button className="ws-title" onClick={() => choose(paper.id, true)} title={paper.title}>
           {paper.title}
         </button>
+        {expanded && (
+          <button className="ws-tool" onClick={openSearch} aria-label="查找图中论文" title="查找图中论文 (/)">
+            <Search size={17} />
+          </button>
+        )}
         <ExplorationTrail trail={visit.trail} current={paper} />
         <div className="ws-layout" role="group" aria-label="图谱布局">
           <button aria-pressed={layout === 'orbit'} onClick={() => setLayout('orbit')}>
@@ -298,12 +386,17 @@ export function GraphWorkspace({ paper, onNavigate, onNotify }: GraphWorkspacePr
           ref={openSheet}
           onClick={openDetails}
           onTouchStart={(e) => {
-            peekStart.current = e.touches.length === 1 ? e.touches[0].clientY : null;
+            peekStart.current =
+              e.touches.length === 1 ? { x: e.touches[0].clientX, y: e.touches[0].clientY } : null;
           }}
           onTouchEnd={(e) => {
-            if (peekStart.current !== null && peekStart.current - e.changedTouches[0].clientY > 32)
-              openDetails();
+            const start = peekStart.current;
             peekStart.current = null;
+            if (!start) return;
+            const dx = e.changedTouches[0].clientX - start.x;
+            const dy = e.changedTouches[0].clientY - start.y;
+            if (Math.abs(dx) > 42 && Math.abs(dx) > Math.abs(dy) * 1.2) cycle(dx < 0 ? 1 : -1);
+            else if (dy < -32) openDetails();
           }}
           aria-label={comparing ? '展开对比结果' : '展开论文详情'}
         >
@@ -313,7 +406,11 @@ export function GraphWorkspace({ paper, onNavigate, onNotify }: GraphWorkspacePr
                 ? '论文对比 · 点选节点替换 ' + slot.toUpperCase()
                 : (meta ? relations[meta.relation] : '中心论文') + ' · ' + item.year}
             </small>
-            <strong aria-live="polite">
+            <strong
+              key={comparing ? pair?.a + '/' + pair?.b : item.id}
+              className="anim-fade"
+              aria-live="polite"
+            >
               {comparing
                 ? path[0].from.authors[0] + ' ↔ ' + path[path.length - 1].to.authors[0]
                 : item.title}
@@ -456,13 +553,16 @@ export function GraphWorkspace({ paper, onNavigate, onNotify }: GraphWorkspacePr
               ))}
             </div>
           ) : (
-            <article className="ws-detail">
+            <article key={item.id} className="ws-detail anim-enter">
               <div className="ws-kind">
                 <span>{meta ? relations[meta.relation] : '中心论文'}</span>
-                <button onClick={() => choose(paper.id, true)}>
-                  <Focus size={14} />
-                  {meta ? '回到中心' : '定位'}
-                </button>
+                <div className="ws-item-tools">
+                  <SavePaper paper={item} />
+                  <button onClick={() => choose(paper.id, true)}>
+                    <Focus size={14} />
+                    {meta ? '回到中心' : '定位'}
+                  </button>
+                </div>
               </div>
               <h1 aria-live="polite">{item.title}</h1>
               <div className="ws-authors">

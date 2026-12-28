@@ -1,5 +1,6 @@
 :root {
   /* Warm paper, slate text and soft sky blue. Reserve the paler blue for large marks. */
+  --shade: #19212b;
   --bg: #fcfbf8;
   --bg-elevated: #f6f6f3;
   --surface: #fffffd;
@@ -82,6 +83,13 @@
   --subbar-h: 56px;
   --max-w: 1180px;
   --measure-page: 1320px;
+  --measure-quick: 38rem;
+  --measure-finder: 12rem;
+  --measure-reading: 50rem;
+  --measure-rail: 11rem;
+  --measure-reader-shell: 74rem;
+  --text-reading: 1.03rem;
+  --text-reading-large: 1.17rem;
   --measure-reader: 960px;
   --measure-detail: clamp(320px, 27vw, 440px);
   --measure-popover: 300px;
@@ -133,7 +141,7 @@
     --subbar-h: 48px;
     --control-search: 52px;
     --text-hero: clamp(3.25rem, 15.5vw, 4.5rem);
-    --text-wordmark: 1.45rem;
+    --text-wordmark: clamp(1.22rem, 6vw, 1.45rem);
     --text-map: 1.125rem;
     --text-node: 0.75rem;
   }

@@ -175,6 +175,9 @@
 .ws-detail, .ws-row { overflow-wrap: anywhere; }
 .ws-kind, .ws-row span { font-size: var(--text-xs); color: var(--brand); }
 .ws-kind { justify-content: space-between; }
+.ws-item-tools { display: flex; align-items: center; gap: var(--space-4); }
+.ws-item-tools button { display: flex; align-items: center; font-size: var(--text-xs); }
+.ws-kind .save-paper[aria-pressed=true] { color: var(--brand); }
 .ws-kind button, .ws-home-row { gap: var(--space-15); min-height: var(--control-sm); color: var(--muted); }
 .ws-detail h1 {
   margin: var(--space-3) 0;

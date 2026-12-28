@@ -22,14 +22,75 @@ export interface GraphVisit {
   incoming?: Positions;
 }
 
-// Only a key goes into browser history. Keep high-frequency camera updates in
-// memory and distinguish separate visits to the same paper, including A → B → A.
+// Each browser entry has its own key, including repeat visits to the same paper.
 const visits = new Map<string, GraphVisit>();
+const limit = 40;
+const storageKey = 'paperlens.graph-visits.v1';
+
+type SavedVisit = Pick<
+  GraphVisit,
+  'key' | 'trail' | 'layout' | 'selected' | 'filter' | 'year' | 'pair' | 'slot' | 'view'
+>;
+
+function restore(key: string): GraphVisit | undefined {
+  try {
+    const saved: SavedVisit | null = JSON.parse(sessionStorage.getItem(storageKey + ':' + key) ?? 'null');
+    if (!saved || saved.key !== key || !Array.isArray(saved.trail) || saved.trail.length > 25) return;
+    const { trail, layout, selected, filter, year, pair, slot, view } = saved;
+    if (layout !== 'orbit' && layout !== 'time') return;
+    if (
+      !trail.every(
+        (step) => typeof step.id === 'string' && typeof step.title === 'string' && Number.isFinite(step.year)
+      )
+    )
+      return;
+    if (selected !== undefined && typeof selected !== 'string') return;
+    if (year !== undefined && !Number.isInteger(year)) return;
+    if (filter !== undefined && !['all', 'foundation', 'peer', 'descendant', 'cross'].includes(filter))
+      return;
+    if (slot !== undefined && slot !== 'a' && slot !== 'b') return;
+    if (pair && (typeof pair.a !== 'string' || typeof pair.b !== 'string' || pair.a === pair.b)) return;
+    if (view) {
+      const { camera, offsets } = view.value;
+      if (
+        typeof view.key !== 'string' ||
+        ![camera.x, camera.y, camera.k].every(Number.isFinite) ||
+        camera.k <= 0
+      )
+        return;
+      if (!Object.values(offsets).every((p) => Number.isFinite(p.x) && Number.isFinite(p.y))) return;
+    }
+    return { key, trail, layout, selected, filter, year, pair, slot, view, expanded: false };
+  } catch {
+    // Storage may be disabled or an older entry may no longer be readable.
+    return;
+  }
+}
+
+// Checkpoint only when leaving the view. A pan can update the camera on every
+// frame, and by unmount time history.state may already describe the next paper.
+function checkpoint(visit: GraphVisit) {
+  const { key, trail, layout, selected, filter, year, pair, slot, view } = visit;
+  const saved: SavedVisit = { key, trail, layout, selected, filter, year, pair, slot, view };
+  try {
+    const name = storageKey + ':' + key;
+    const data = JSON.stringify(saved);
+    if (sessionStorage.getItem(name) === data) return;
+    const index = JSON.parse(sessionStorage.getItem(storageKey) ?? '[]');
+    const keys = Array.isArray(index) ? index.filter((k) => typeof k === 'string' && k !== key) : [];
+    keys.push(key);
+    while (keys.length > limit) sessionStorage.removeItem(storageKey + ':' + keys.shift());
+    sessionStorage.setItem(storageKey, JSON.stringify(keys));
+    sessionStorage.setItem(name, data);
+  } catch {
+    // The in-memory visit remains usable even with a full or denied store.
+  }
+}
 
 function remember(visit: GraphVisit) {
   visits.delete(visit.key);
   visits.set(visit.key, visit);
-  if (visits.size > 40) visits.delete(visits.keys().next().value!);
+  if (visits.size > limit) visits.delete(visits.keys().next().value!);
 }
 
 export function nextVisit(previous: GraphVisit, paper: Paper) {
@@ -47,13 +108,14 @@ export function nextVisit(previous: GraphVisit, paper: Paper) {
 
 export function useGraphVisit(): GraphVisit {
   const [visit] = useState<GraphVisit>(() => {
-    const existing = visits.get(history.state?.graphVisit);
+    const key = history.state?.graphVisit;
+    const existing = typeof key === 'string' ? (visits.get(key) ?? restore(key)) : undefined;
     if (existing) return existing;
     const params = new URLSearchParams(location.hash.split('?')[1]);
     const a = params.get('a');
     const b = params.get('b');
     return {
-      key: crypto.randomUUID(),
+      key: typeof key === 'string' ? key : crypto.randomUUID(),
       trail: [],
       layout: params.get('layout') === 'time' ? 'time' : 'orbit',
       expanded: false,
@@ -62,9 +124,20 @@ export function useGraphVisit(): GraphVisit {
   });
   useLayoutEffect(() => {
     remember(visit);
-    if (history.state?.graphVisit !== visit.key) {
+    if (!history.state?.graphVisit) {
       history.replaceState({ ...history.state, graphVisit: visit.key }, '');
     }
+    const save = () => checkpoint(visit);
+    const onVisibility = () => {
+      if (document.hidden) save();
+    };
+    window.addEventListener('pagehide', save);
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      window.removeEventListener('pagehide', save);
+      document.removeEventListener('visibilitychange', onVisibility);
+      save();
+    };
   }, [visit]);
   return visit;
 }

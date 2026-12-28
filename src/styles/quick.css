@@ -1,0 +1,45 @@
+body:has(.quick[open]) { overflow: hidden; }
+.quick {
+  padding: 0;
+  inset: 0;
+  margin: min(13dvh, var(--space-16)) auto auto;
+  width: min(var(--measure-quick), 100% - 2 * var(--space-4));
+  max-width: none;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--stroke);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-lg);
+  overflow: hidden;
+  animation: fadeSlideUp .2s var(--ease-out) both;
+}
+.quick::backdrop {
+  background: color-mix(in srgb, var(--shade) 27%, transparent);
+  backdrop-filter: blur(var(--space-1));
+}
+.quick-content { display: flex; flex-direction: column; max-height: 78dvh; }
+.quick-bar, .quick-foot, .quick-body button { display: flex; align-items: center; gap: var(--space-3); }
+.quick-bar { padding-inline: var(--space-5) var(--space-3); color: var(--brand); border-bottom: 1px solid var(--stroke); }
+.quick-bar input { flex: 1; min-width: 0; padding: 0; height: var(--control-search); border: 0; background: none; outline: none; font-size: var(--text-input); color: var(--ink); }
+.quick-bar button { display: grid; place-items: center; height: var(--control-lg); width: var(--control-md); }
+.quick-body { padding: var(--space-2); overflow-y: auto; min-height: 0; scrollbar-width: thin; overscroll-behavior: contain; scroll-padding: var(--space-8); }
+.quick-label { font-size: var(--text-xs); padding: var(--space-3) var(--space-3) var(--space-1); color: var(--muted); }
+.quick-body button {
+  width: 100%;
+  border-radius: var(--radius-sm);
+  padding: var(--space-2) var(--space-3);
+  min-height: var(--control-lg);
+  text-align: left;
+}
+.quick-body button[aria-selected=true] { color: var(--brand); background: var(--brand-soft); }
+.quick-body svg { color: var(--brand); }
+.quick-body span, .quick-body small { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.quick-body small { display: block; color: var(--muted); font-size: var(--text-xs); }
+.quick-foot { border-top: 1px solid var(--divider); padding: var(--space-3) var(--space-5); justify-content: flex-end; color: var(--muted); font-size: var(--text-xs); }
+@media (max-width: 599px) {
+  .quick { width: calc(100% - 2 * var(--space-2)); margin-top: max(env(safe-area-inset-top),var(--space-2)); }
+  .quick-content { max-height: 70dvh; }
+  .quick-bar { padding-inline: var(--space-4) var(--space-1); }
+  .quick-body button { padding-inline: var(--space-2); gap: var(--space-2); }
+  .quick-foot { display: none; }
+}

@@ -5,6 +5,7 @@ import type { GraphVisit } from '../../hooks/useGraphVisit';
 import type { Paper } from '../../types/paper';
 import { buildStarGraphEdges, type StarLinkNode, type ReadingPathStep } from '../../utils/search';
 import { surname } from './AtlasPlate';
+import { GraphOverview } from './GraphOverview';
 import { edgePath, graphFrame, layoutGraph, readingCurve, type Layout, type Positions } from './graphLayout';
 
 interface StarConstellationProps {
@@ -25,8 +26,57 @@ interface StarConstellationProps {
   onPivot: (id: string) => void;
 }
 
+// Visit snapshots use CSS pixels. On resize, keep the same normalized center,
+// or anchor the paper directly in focus if the responsive layout changes axes.
+function restoreView(
+  visit: GraphVisit,
+  key: string,
+  target: Positions,
+  width: number,
+  height: number,
+  previousLayout: (width: number, height: number) => Positions
+) {
+  const saved = visit.view;
+  if (!saved || !width || !height) return;
+  if (saved.key === key) return saved.value;
+  const [w, h, ...graph] = saved.key.split('|');
+  if (!Number(w) || !Number(h) || graph.join('|') !== key.split('|').slice(2).join('|')) return;
+  const sx = width / Number(w),
+    sy = height / Number(h);
+  const offsets = Object.fromEntries(
+    Object.entries(saved.value.offsets).map(([id, p]) => [id, { x: p.x * sx, y: p.y * sy }])
+  );
+  const { x, y, k } = saved.value.camera;
+  const camera = { x: x * sx, y: y * sy, k };
+  if (x || y || k !== 1) {
+    // A layout can change from rings to two rows, or reverse the time axis.
+    // Anchor the closest visible paper even when none sits near the center.
+    const previous = visit.points ?? previousLayout(Number(w), Number(h));
+    let nearest = Infinity;
+    for (const [id, point] of Object.entries(previous)) {
+      if (!target[id]) continue;
+      const offset = saved.value.offsets[id];
+      const u = (visit.points ? point.x : x + k * (point.x + (offset?.x ?? 0))) / Number(w);
+      const v = (visit.points ? point.y : y + k * (point.y + (offset?.y ?? 0))) / Number(h);
+      const visible = u >= 0 && u <= 1 && v >= 0 && v <= 1;
+      const d = Math.hypot(u - 0.5, v - 0.5) + (visible ? 0 : 1);
+      if (d >= nearest) continue;
+      nearest = d;
+      camera.x = width * Math.max(0.09, Math.min(0.91, u)) - k * (target[id].x + (offsets[id]?.x ?? 0));
+      camera.y = height * Math.max(0.09, Math.min(0.91, v)) - k * (target[id].y + (offsets[id]?.y ?? 0));
+    }
+  }
+  return { camera, offsets };
+}
+
 // Tween world coordinates so paths follow the nodes throughout a layout change.
-function useMotion(target: Positions, incoming: Positions | undefined, origin: string, measured: boolean) {
+function useMotion(
+  target: Positions,
+  incoming: Positions | undefined,
+  origin: string,
+  measured: boolean,
+  resized: boolean
+) {
   const startPoints = useRef(incoming);
   const [points, setPoints] = useState(target);
   const last = useRef(target);
@@ -47,6 +97,7 @@ function useMotion(target: Positions, incoming: Positions | undefined, origin: s
     }
     if (
       from === target ||
+      resized ||
       !measured ||
       (!entry && Object.values(from)[0]?.x === 0) ||
       window.matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -71,7 +122,7 @@ function useMotion(target: Positions, incoming: Positions | undefined, origin: s
     }
     frame = requestAnimationFrame(step);
     return () => cancelAnimationFrame(frame);
-  }, [target, measured, origin]);
+  }, [target, measured, origin, resized]);
   return points;
 }
 
@@ -165,10 +216,18 @@ export function StarConstellation({
   const minYear = Math.min(...years);
   const maxYear = Math.max(...years);
   const resetKey = [width, height, layout, ...papers.map((p) => p.id)].join('|');
+  const target = useMemo(
+    () => layoutGraph(origin, nodes, layout, width, height),
+    [origin, nodes, layout, width, height]
+  );
+  const restored = restoreView(visit, resetKey, target, width, height, (w, h) =>
+    layoutGraph(origin, nodes, layout, w, h)
+  );
   const { svgRef, handlers, camera, offsets, dragging, zoomBy, restoreScale, reset, focusAt } =
     useGraphCamera({
       resetKey,
-      restored: visit.view?.key === resetKey ? visit.view.value : undefined,
+      positions: target,
+      restored,
       onEdge: (i) => {
         const edge = edges[i];
         if (!edge || later.has(edge.source) || later.has(edge.target)) return;
@@ -197,11 +256,8 @@ export function StarConstellation({
     return () => observer.disconnect();
   }, [svgRef]);
 
-  const target = useMemo(
-    () => layoutGraph(origin, nodes, layout, width, height),
-    [origin, nodes, layout, width, height]
-  );
-  const positions = useMotion(target, visit.incoming, origin.id, width > 0);
+  const resized = !!restored && visit.view?.key !== resetKey;
+  const positions = useMotion(target, visit.incoming, origin.id, width > 0, resized);
   const lastFocus = useRef(focusRequest);
   useLayoutEffect(() => {
     if (!focusRequest || focusRequest === lastFocus.current) return;
@@ -243,10 +299,14 @@ export function StarConstellation({
   const { narrow } = graphFrame(width, height);
   const { k } = camera;
   const points: Positions = {};
+  const world: Positions = {};
   for (const p of papers) {
     const q = positions[p.id] || target[p.id];
     const d = offsets[p.id];
-    points[p.id] = { x: camera.x + k * (q.x + (d?.x || 0)), y: camera.y + k * (q.y + (d?.y || 0)) };
+    const x = q.x + (d?.x ?? 0),
+      y = q.y + (d?.y ?? 0);
+    world[p.id] = { x, y };
+    points[p.id] = { x: camera.x + k * x, y: camera.y + k * y };
   }
 
   useLayoutEffect(() => {
@@ -569,6 +629,18 @@ export function StarConstellation({
             </>
           )}
         </svg>
+        <GraphOverview
+          width={width}
+          height={height}
+          camera={camera}
+          points={world}
+          edges={edges}
+          origin={origin.id}
+          selected={active}
+          chain={chain}
+          later={later}
+          focusAt={focusAt}
+        />
         {edgePreview && !narrow && (
           <div className="sg-edge-hint">
             点击连线对比　{surname(papers.find((p) => p.id === edgePreview.source)!)} ↔{' '}
@@ -685,10 +757,12 @@ export function StarConstellation({
             连线表示推荐阅读关系，可能来自编选、共同关键词或中间文献。虚线表示较弱的关联。连线不代表直接引用。
           </p>
           <p>点选查看详情，双击切换中心。拖动圆点调整布局，拖动空白处平移，滚轮或双指缩放。</p>
+          <p>放大或平移后可在右下角的缩略图中点击定位，拖动视框或按方向键移动视野。</p>
           <p>
             点击连线对比两端论文。也可以打开论文对比，先选 A 或
-            B，再点图中任意论文替换。点足迹可返回之前的星图。手机上可上滑底栏展开详情，下拉面板顶部收起。
+            B，再点图中任意论文替换。点足迹可返回之前的星图。
           </p>
+          <p>按 / 搜索图中的论文或操作。手机上左右滑动底栏切换论文，上滑展开详情，下拉面板顶部收起。</p>
           <p>键盘可用方向键或 Tab 选点，回车查看，Shift + 回车切换中心，按 0 复位。</p>
         </div>
       )}

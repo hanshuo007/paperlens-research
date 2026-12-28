@@ -1,5 +1,9 @@
 import { ArrowLeft, Loader2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { ReadingGuide } from '../components/showcase/ReadingGuide';
+import { lastPosition, type ReadingLens } from '../hooks/readingPosition';
+import { SavePaper } from '../components/SavePaper';
+import { getSavedPaper } from '../hooks/useLibrary';
 import { DomainBadge } from '../components/DomainBadge';
 import { InteractiveLabHost } from '../components/labs/InteractiveLabHost';
 import { CitationObservatory } from '../components/showcase/CitationObservatory';
@@ -24,9 +28,15 @@ export default function PaperShowcasePage({
   onNotify,
 }: PaperShowcasePageProps) {
   const [paper, setPaper] = useState<Paper | null | undefined>(
-    () => getPaperById(paperId) || getCachedOpenAlexPaper(paperId) || undefined
+    () => getPaperById(paperId) || getCachedOpenAlexPaper(paperId) || getSavedPaper(paperId)
   );
-  const [lens, setLens] = useState<'intuition' | 'arch' | 'deep'>('intuition');
+  const [resume] = useState(() => {
+    if (!read) return;
+    const last = lastPosition();
+    return last?.id === paperId ? last : undefined;
+  });
+  const [lens, setLens] = useState<ReadingLens>(resume?.lens ?? 'intuition');
+  const [large, setLarge] = useState(resume?.large ?? false);
   const [activeArchIdx, setActiveArchIdx] = useState(0);
   const [symbol, setActiveSymbol] = useState<FormulaToken | null>(null);
 
@@ -75,20 +85,36 @@ export default function PaperShowcasePage({
 
   const activeSymbol = symbol || paper.formula.tokens.find((t) => t.symbol);
   return (
-    <main className="dr-container anim-fade">
+    <main
+      className={
+        'dr-container anim-fade' +
+        (paper.source === 'curated' ? ' with-guide' : '') +
+        (large ? ' is-large' : '')
+      }
+    >
+      {paper.source === 'curated' && (
+        <ReadingGuide
+          id={paper.id}
+          lens={lens}
+          resume={resume}
+          large={large}
+          onSize={() => setLarge((v) => !v)}
+        />
+      )}
       <div className="dr-top-nav">
         <button
           type="button"
           className="btn-secondary"
           onClick={() => {
-            if (window.history.state?.fromPaperLens) window.history.back();
+            if (window.history.state?.fromGraph) window.history.back();
             else onNavigate({ page: 'paper', id: paper.id });
           }}
         >
           <ArrowLeft size={14} />
-          <span>返回关系星图</span>
+          <span>{window.history.state?.fromGraph ? '返回关系星图' : '打开关系星图'}</span>
         </button>
         <div className="dr-top-actions">
+          <SavePaper paper={paper} compact />
           {paper.pdfUrl && (
             <a href={paper.pdfUrl} target="_blank" rel="noreferrer" className="btn-primary">
               阅读全文 ↗
@@ -102,7 +128,7 @@ export default function PaperShowcasePage({
         </div>
       </div>
 
-      <header className="dr-header">
+      <header id="reading-0" className="dr-header">
         <div className="dr-badges">
           {paper.source === 'curated' && <DomainBadge domain={paper.category} theme={theme} />}
           <span className="dr-meta-text">{paper.venue}</span>
@@ -134,13 +160,14 @@ export default function PaperShowcasePage({
         </section>
       ) : (
         <>
-          <section className="dr-section">
+          <section id="reading-1" className="dr-section">
             <div className="dr-section-head">
               <h2>分层导读</h2>
-              <div className="lens-switcher" role="tablist">
+              <div className="lens-switcher" role="group" aria-label="选择阅读角度">
                 <button
                   type="button"
                   className={lens === 'intuition' ? 'is-active' : ''}
+                  aria-pressed={lens === 'intuition'}
                   onClick={() => setLens('intuition')}
                 >
                   研究思路
@@ -148,6 +175,7 @@ export default function PaperShowcasePage({
                 <button
                   type="button"
                   className={lens === 'arch' ? 'is-active' : ''}
+                  aria-pressed={lens === 'arch'}
                   onClick={() => setLens('arch')}
                 >
                   核心架构
@@ -155,6 +183,7 @@ export default function PaperShowcasePage({
                 <button
                   type="button"
                   className={lens === 'deep' ? 'is-active' : ''}
+                  aria-pressed={lens === 'deep'}
                   onClick={() => setLens('deep')}
                 >
                   公式与批判
@@ -302,7 +331,7 @@ export default function PaperShowcasePage({
           </section>
 
           {/* Interactive Principle Lab */}
-          <section className="dr-section">
+          <section id="reading-2" className="dr-section">
             <div className="dr-section-head">
               <h2>交互实验</h2>
               <span className="dr-meta-text">实时操控参数</span>
@@ -311,7 +340,7 @@ export default function PaperShowcasePage({
           </section>
 
           {/* Full-width Citation Trend */}
-          <section className="dr-section">
+          <section id="reading-3" className="dr-section">
             <div className="dr-section-head">
               <h2>引用趋势</h2>
             </div>

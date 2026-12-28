@@ -1,0 +1,61 @@
+.sg-overview {
+  position: absolute;
+  right: var(--space-6);
+  bottom: var(--space-2);
+  background: var(--surface);
+  border: 1px solid var(--stroke-strong);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-sm);
+  color: var(--muted);
+  animation: fadeIn .18s var(--ease-out);
+}
+.sg-overview button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-15);
+  height: var(--control-md);
+  min-width: var(--control-md);
+  width: 100%;
+  padding-inline: var(--space-2);
+  font-size: var(--text-xs);
+  border-radius: var(--radius-sm);
+}
+.sg-overview button:hover, .sg-overview button:focus-visible {
+  color: var(--brand);
+  background: var(--brand-soft);
+}
+.sg-overview button span { margin-right: auto; }
+.sg-overview.is-open {
+  display: flex;
+  flex-direction: column;
+  width: clamp(calc(var(--space-16) * 2), 19%, calc(var(--space-16) * 2 + var(--space-12)));
+  max-height: 44%;
+}
+.sg-overview.is-open button { flex: none; height: var(--control-sm); }
+.sg-overview-map {
+  width: 100%;
+  height: calc(var(--space-16) + var(--space-12));
+  flex-shrink: 1;
+  min-height: 0;
+  border-top: 1px solid var(--divider);
+  background: var(--bg);
+  border-radius: 0 0 var(--radius-sm) var(--radius-sm);
+  cursor: crosshair;
+  touch-action: none;
+  user-select: none;
+}
+.sg-viewport {
+  stroke: var(--brand);
+  stroke-width: 1.25;
+  fill: var(--action-bg);
+  fill-opacity: .56;
+  cursor: grab;
+}
+.sg-overview-map:active, .sg-overview-map:active .sg-viewport { cursor: grabbing; }
+@media (max-width: 839px) {
+  .sg-overview { right: var(--space-3); bottom: var(--space-1); }
+}
+@media (max-width: 599px) {
+  .sg-overview.is-open { width: calc(var(--space-16) + var(--space-10)); }
+}

@@ -7,6 +7,7 @@ type GraphEvent = PointerEvent<SVGSVGElement>;
 
 interface CameraOptions {
   resetKey: string;
+  positions: Record<string, Point>;
   restored?: GraphView;
   onEdge: (index: number) => void;
   onSelect: (id: string) => void;
@@ -33,12 +34,23 @@ function localPoint(event: GraphEvent | WheelEvent, svg: SVGSVGElement): Point {
   return { x: event.clientX - rect.left, y: event.clientY - rect.top };
 }
 
-export function useGraphCamera({ resetKey, restored, onSelect, onPivot, onClear, onEdge }: CameraOptions) {
+export function useGraphCamera({
+  resetKey,
+  positions,
+  restored,
+  onSelect,
+  onPivot,
+  onClear,
+  onEdge,
+}: CameraOptions) {
   const svgRef = useRef<SVGSVGElement>(null);
   const [view, setView] = useState(initial);
   const [dragging, setDragging] = useState(false);
   const current = useRef(initial);
   const frame = useRef(0);
+  const activeKey = useRef(resetKey);
+  const layout = useRef(positions);
+  layout.current = positions;
   const restore = useRef(restored);
   restore.current = restored;
   const targetZoom = useRef<number | null>(null);
@@ -57,11 +69,49 @@ export function useGraphCamera({ resetKey, restored, onSelect, onPivot, onClear,
     targetZoom.current = null;
   }, []);
 
+  // Leave part of the graph in reach at each edge. Allow crossing empty gaps
+  // while dragging, then bring the nearest paper just inside an empty viewport.
+  const constrain = useCallback((next: Camera, settle: boolean): Camera => {
+    const svg = svgRef.current;
+    if (!svg?.clientWidth || !svg.clientHeight) return next;
+    const { clientWidth: w, clientHeight: h } = svg;
+    const { offsets } = current.current;
+    const { k } = next;
+    const nodes = Object.entries(layout.current).map(([id, p]) => ({
+      x: k * (p.x + (offsets[id]?.x ?? 0)),
+      y: k * (p.y + (offsets[id]?.y ?? 0)),
+    }));
+    if (!nodes.length) return next;
+    const limit = (n: number, lo: number, hi: number) => Math.max(lo, Math.min(n, hi));
+    const xs = nodes.map((p) => p.x),
+      ys = nodes.map((p) => p.y);
+    const x = limit(next.x, w * 0.18 - Math.max(...xs), w * 0.82 - Math.min(...xs));
+    const y = limit(next.y, h * 0.18 - Math.max(...ys), h * 0.82 - Math.min(...ys));
+    if (!settle) return { x, y, k };
+    let best = Infinity;
+    let nearest = { x, y, k };
+    for (const point of nodes) {
+      const dx = limit(x + point.x, w * 0.09, w * 0.91) - (x + point.x);
+      const dy = limit(y + point.y, h * 0.09, h * 0.91) - (y + point.y);
+      if (!dx && !dy) return { x, y, k };
+      const distance = dx * dx + dy * dy;
+      if (distance < best) {
+        best = distance;
+        nearest = { x: x + dx, y: y + dy, k };
+      }
+    }
+    return nearest;
+  }, []);
+
   const animate = useCallback(
     (camera: Camera, mode: 'reset' | 'focus' | 'zoom' | 'wheel') => {
       stop();
       tap.current = null;
       const start = current.current;
+      if (mode !== 'reset') {
+        camera = constrain(camera, true);
+        if (camera.x === start.camera.x && camera.y === start.camera.y && camera.k === start.camera.k) return;
+      }
       const end = { camera, offsets: mode === 'reset' ? {} : start.offsets };
       if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
         update(end);
@@ -100,7 +150,7 @@ export function useGraphCamera({ resetKey, restored, onSelect, onPivot, onClear,
       };
       frame.current = requestAnimationFrame(tick);
     },
-    [stop, update]
+    [stop, update, constrain]
   );
 
   const zoomBy = useCallback(
@@ -121,13 +171,17 @@ export function useGraphCamera({ resetKey, restored, onSelect, onPivot, onClear,
   }, [stop, zoomBy]);
 
   const focusAt = useCallback(
-    (x: number, y: number, k = current.current.camera.k) => {
+    (x: number, y: number, k = current.current.camera.k, immediate = false) => {
       const svg = svgRef.current;
-      if (!svg) return;
+      if (!svg || contacts.current.size) return;
       k = clamp(k);
-      animate({ x: svg.clientWidth / 2 - x * k, y: svg.clientHeight / 2 - y * k, k }, 'focus');
+      const camera = { x: svg.clientWidth / 2 - x * k, y: svg.clientHeight / 2 - y * k, k };
+      if (!immediate) return animate(camera, 'focus');
+      stop();
+      tap.current = null;
+      update({ camera: constrain(camera, false), offsets: current.current.offsets });
     },
-    [animate]
+    [animate, stop, update, constrain]
   );
 
   const reset = useCallback(() => animate(initial.camera, 'reset'), [animate]);
@@ -135,6 +189,7 @@ export function useGraphCamera({ resetKey, restored, onSelect, onPivot, onClear,
   useLayoutEffect(() => {
     const svg = svgRef.current;
     const pointers = contacts.current;
+    activeKey.current = resetKey;
     tap.current = null;
     update(restore.current ?? initial);
     setDragging(false);
@@ -188,14 +243,17 @@ export function useGraphCamera({ resetKey, restored, onSelect, onPivot, onClear,
     const other = [...pointers.values()].find((point) => point !== to);
     if (other) {
       const k = clamp((camera.k * distance(to, other)) / Math.max(1, distance(from, other)));
-      update({ camera: anchored(camera, midpoint(from, other), midpoint(to, other), k), offsets });
+      update({
+        camera: constrain(anchored(camera, midpoint(from, other), midpoint(to, other), k), false),
+        offsets,
+      });
     } else if (drag.node) {
       const offset = offsets[drag.node] ?? { x: 0, y: 0 };
       const x = offset.x + (to.x - from.x) / camera.k;
       const y = offset.y + (to.y - from.y) / camera.k;
       update({ camera, offsets: { ...offsets, [drag.node]: { x, y } } });
     } else {
-      update({ camera: anchored(camera, from, to, camera.k), offsets });
+      update({ camera: constrain(anchored(camera, from, to, camera.k), false), offsets });
     }
   }
 
@@ -203,6 +261,7 @@ export function useGraphCamera({ resetKey, restored, onSelect, onPivot, onClear,
     if (!contacts.current.delete(event.pointerId) || contacts.current.size) return;
     setDragging(false);
     const { node, edge, moved } = gesture.current;
+    if (moved && !node) return animate(current.current.camera, 'focus');
     if (moved || event.type !== 'pointerup') return;
     const last = tap.current;
     tap.current = null;
@@ -219,7 +278,9 @@ export function useGraphCamera({ resetKey, restored, onSelect, onPivot, onClear,
 
   return {
     svgRef,
-    ...view,
+    // The parent records a visit during this layout pass. Do not expose the
+    // previous graph's camera under a new key before the effect above runs.
+    ...(activeKey.current === resetKey ? view : (restored ?? initial)),
     dragging,
     zoomBy,
     restoreScale,

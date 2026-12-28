@@ -1,5 +1,7 @@
-import { ArrowRight, ArrowUpRight, Search, X } from 'lucide-react';
+import { ArrowRight, BookOpen, Search, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { lastPosition, type ReadingPosition } from '../hooks/readingPosition';
+import { EditionMark } from '../components/showcase/EditionMark';
 import { AtlasPlate } from '../components/showcase/AtlasPlate';
 import { CATALOG_PAPERS, getPaperById } from '../data/catalog';
 import { DOMAINS } from '../data/domains';
@@ -32,6 +34,11 @@ export function HomeSearchPage({ theme, onNavigate }: HomeSearchPageProps) {
   const [focused, setFocused] = useState(false);
   const [selectedIdx, setSelectedIdx] = useState(-1);
   const [previewId, setPreviewId] = useState(LANDMARKS[0].id);
+  const [mark, setMark] = useState<ReadingPosition>();
+  useEffect(() => {
+    setMark(lastPosition());
+  }, []);
+  const reading = mark && getPaperById(mark.id);
   const inputRef = useRef<HTMLInputElement>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
 
@@ -90,7 +97,14 @@ export function HomeSearchPage({ theme, onNavigate }: HomeSearchPageProps) {
       }).filter((x): x is { paper: Paper; shortLabel: string; discipline: string } => Boolean(x)),
     []
   );
-  const activePreview = getPaperById(previewId) || landmarks[0]?.paper;
+  const suggested = focused && query.trim() ? suggestions[selectedIdx] : undefined;
+  const activePreview = suggested || getPaperById(previewId) || landmarks[0]?.paper;
+  function turnPage(by: number) {
+    const index = landmarks.findIndex(({ paper }) => paper.id === previewId);
+    const next = (index + by + landmarks.length) % landmarks.length;
+    setFocused(false);
+    setPreviewId(landmarks[next].paper.id);
+  }
 
   const handleSubmit = (e?: React.FormEvent) => {
     e?.preventDefault();
@@ -156,6 +170,7 @@ export function HomeSearchPage({ theme, onNavigate }: HomeSearchPageProps) {
                   focused && suggestions[selectedIdx] ? `suggestion-${selectedIdx}` : undefined
                 }
               />
+              {!query && <kbd aria-hidden="true">/</kbd>}
               {query && (
                 <button
                   type="button"
@@ -236,12 +251,23 @@ export function HomeSearchPage({ theme, onNavigate }: HomeSearchPageProps) {
             ))}
           </div>
         </section>
-        {activePreview && <AtlasPlate paper={activePreview} theme={theme} />}
+        {activePreview && <AtlasPlate paper={activePreview} theme={theme} onStep={turnPage} />}
       </div>
 
       <section className="home-index" aria-label="精选星图">
         <header>
           <h2>精选星图</h2>
+          {reading && mark && (
+            <a
+              className="home-resume"
+              href={'#/paper/' + encodeURIComponent(reading.id) + '?view=read'}
+              title={reading.title}
+              aria-label={'继续阅读 ' + reading.title + ' ' + mark.percent + '%'}
+            >
+              <BookOpen size={15} aria-hidden="true" />
+              继续阅读 <span>{reading.title}</span> {mark.percent}%
+            </a>
+          )}
           <a href="#/explore">
             全部文献 <ArrowRight size={15} />
           </a>
@@ -255,12 +281,12 @@ export function HomeSearchPage({ theme, onNavigate }: HomeSearchPageProps) {
               onMouseEnter={() => setPreviewId(p.id)}
               onFocus={() => setPreviewId(p.id)}
             >
+              <EditionMark index={i} />
               <span className="home-index-meta">
                 <span className="home-index-num">0{i + 1}</span>
                 {discipline}
                 <span>／</span>
                 {p.year}
-                <ArrowUpRight size={17} />
               </span>
               <span className="home-index-title">{shortLabel}</span>
             </a>

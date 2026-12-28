@@ -1,5 +1,6 @@
-import { ArrowUpRight, MoveHorizontal, RotateCcw } from 'lucide-react';
+import { ChevronLeft, ChevronRight, ArrowUpRight, MoveHorizontal, RotateCcw } from 'lucide-react';
 import { memo, useEffect, useMemo, useRef, useState, type MouseEvent, type PointerEvent } from 'react';
+import { CelestialGlobe } from './CelestialGlobe';
 import type { Paper } from '../../types/paper';
 import { buildCuratedStarNodes, buildStarGraphEdges } from '../../utils/search';
 
@@ -157,13 +158,13 @@ const Stipple = memo(function Stipple({ theme }: { theme: string }) {
     ctx.translate(cx, cy);
     ctx.rotate(-0.42);
     ctx.fillStyle = getComputedStyle(canvas).color;
-    for (let i = 0; i < 19500; i++) {
+    for (let i = 0; i < 9900; i++) {
       const t = random();
       const a = (Math.PI * 2 * (i % 3)) / 3 + 5.6 * t + noise() * (0.34 + 0.45 * t);
-      const r = 16 + 269 * t + noise() * 48;
+      const r = 155 + 152 * t + noise() * 32;
       const x = Math.cos(a) * r * 1.1;
       const y = Math.sin(a) * r * 0.57 + noise() * (1 - t) * 26;
-      const size = 0.36 + random() ** 4 * 1.25;
+      const size = 0.44 + random() ** 4 * 1.48;
       ctx.globalAlpha = (0.22 + 0.74 * random()) * (1 - t ** 3);
       ctx.fillRect(x, y, size, size);
     }
@@ -185,8 +186,7 @@ const PlateGrid = memo(function PlateGrid() {
       <g opacity=".44" strokeWidth=".8">
         <circle r="225" />
         <circle r="218" strokeDasharray="1 4" />
-        <circle r="157" strokeDasharray="4 5" />
-        <circle r="108" strokeDasharray="1 3" />
+
         <path d="M-303 0H303 M0 -254V254" strokeDasharray="3 6" />
         <g transform="rotate(-24)">
           <ellipse rx="350" ry="95" />
@@ -223,7 +223,15 @@ const PlateGrid = memo(function PlateGrid() {
   );
 });
 
-export function AtlasPlate({ paper, theme }: { paper: Paper; theme: string }) {
+export function AtlasPlate({
+  paper,
+  theme,
+  onStep,
+}: {
+  paper: Paper;
+  theme: string;
+  onStep: (by: number) => void;
+}) {
   const nodes = useMemo(() => buildCuratedStarNodes(paper).slice(0, marks.length), [paper]);
   const edges = useMemo(() => buildStarGraphEdges(paper, nodes), [paper, nodes]);
   const { angle, dragging, handlers, step, reset } = usePlateRotation();
@@ -247,6 +255,7 @@ export function AtlasPlate({ paper, theme }: { paper: Paper; theme: string }) {
         }}
       >
         <Stipple theme={theme} />
+        <CelestialGlobe theme={theme} angle={angle} />
         <svg
           className="plate-map"
           viewBox="0 0 696 522"
@@ -343,12 +352,22 @@ export function AtlasPlate({ paper, theme }: { paper: Paper; theme: string }) {
         )}
       </div>
       <figcaption>
-        <a href={`#/paper/${encodeURIComponent(active?.id || paper.id)}`}>
+        <button type="button" className="plate-prev" aria-label="上一张精选星图" onClick={() => onStep(-1)}>
+          <ChevronLeft size={17} />
+        </button>
+        <a
+          className="anim-fade"
+          key={paper.id}
+          href={`#/paper/${encodeURIComponent(active?.id || paper.id)}`}
+        >
           <span>{active?.paper.title || paper.title}</span>
           <span>
             打开星图 <ArrowUpRight size={15} />
           </span>
         </a>
+        <button type="button" className="plate-next" aria-label="下一张精选星图" onClick={() => onStep(1)}>
+          <ChevronRight size={17} />
+        </button>
       </figcaption>
     </figure>
   );

@@ -1,5 +1,6 @@
-import { ArrowRight, ArrowUpRight, ChevronDown, Loader2, Search, X } from 'lucide-react';
+import { ArrowRight, ArrowUpRight, BookOpen, ChevronDown, Loader2, Search, X } from 'lucide-react';
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
+import { SavePaper } from '../components/SavePaper';
 import { CATALOG_PAPERS } from '../data/catalog';
 import { DOMAINS, OPENALEX_DISCIPLINES } from '../data/domains';
 import { buildHash } from '../hooks/useHashRouter';
@@ -118,7 +119,7 @@ function useOnlineSearch({ online, query, disciplineId, yearFrom, openAccessOnly
 }
 
 // Preview the same relationships as the reader, entirely from the local index.
-function GraphPreview({ paper }: { paper: Paper }) {
+export function GraphPreview({ paper }: { paper: Paper }) {
   const neighbors = buildCuratedStarNodes(paper).slice(0, 10);
   if (neighbors.length === 0) return null;
   const edges = buildStarGraphEdges(paper, neighbors);
@@ -156,7 +157,13 @@ function GraphPreview({ paper }: { paper: Paper }) {
   );
 }
 
-const PaperEntry = memo(function PaperEntry({ paper, number }: { paper: Paper; number?: number }) {
+interface PaperEntryProps {
+  paper: Paper;
+  number?: number;
+  onRemove?: () => void;
+}
+
+export const PaperEntry = memo(function PaperEntry({ paper, number, onRemove }: PaperEntryProps) {
   const venue = paper.venue.replace(new RegExp(` ${paper.year}$`), '');
   const fullText = paper.pdfUrl && /^https?:\/\//i.test(paper.pdfUrl) ? paper.pdfUrl : null;
   return (
@@ -180,11 +187,15 @@ const PaperEntry = memo(function PaperEntry({ paper, number }: { paper: Paper; n
       </div>
       <div className="index-entry-foot">
         <span>被引 <strong>{paper.cites.toLocaleString()}</strong></span>
+        <a href={buildHash({ page: 'paper', id: paper.id, read: true })}>
+          <BookOpen size={14} aria-hidden="true" /> {paper.source === 'curated' ? '精读' : '摘要'}
+        </a>
         {fullText && (
-          <a href={fullText} target="_blank" rel="noreferrer">
+          <a className="index-original" href={fullText} target="_blank" rel="noreferrer">
             {/\.pdf\b|arxiv\.org\/pdf|\?pdf=/i.test(fullText) ? 'PDF' : '原文'} <ArrowUpRight size={13} aria-hidden="true" />
           </a>
         )}
+        <SavePaper paper={paper} onRemove={onRemove} />
       </div>
       <div className="index-graph" aria-hidden="true">
         {paper.source === 'curated' && <GraphPreview paper={paper} />}

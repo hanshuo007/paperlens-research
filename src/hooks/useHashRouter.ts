@@ -8,6 +8,7 @@ export function parseHash(hash: string): RouteState {
   const [pathPart, queryPart] = cleaned.split('?');
   const params = new URLSearchParams(queryPart || '');
 
+  if (pathPart === 'library') return { page: 'library' };
   if (pathPart === 'explore') {
     return {
       page: 'explore',
@@ -27,6 +28,8 @@ export function buildHash(route: RouteState): string {
   switch (route.page) {
     case 'home':
       return '#/';
+    case 'library':
+      return '#/library';
     case 'explore': {
       const params = new URLSearchParams();
       if (route.query) params.set('q', route.query);
@@ -49,12 +52,13 @@ export function useHashRouter() {
   const [route, setRoute] = useState<RouteState>(() => parseHash(window.location.hash));
 
   useEffect(() => {
-    const markEntry = (fromPaperLens: boolean) => {
-      if (!window.history.state) window.history.replaceState({ fromPaperLens }, '');
+    const markEntry = (fromPaperLens: boolean, fromGraph = false) => {
+      if (!window.history.state) window.history.replaceState({ fromPaperLens, fromGraph }, '');
     };
     markEntry(false);
-    const onHashChange = () => {
-      markEntry(true);
+    const onHashChange = (event?: HashChangeEvent) => {
+      const previous = event && parseHash(new URL(event.oldURL).hash);
+      markEntry(true, previous?.page === 'paper' && !previous.read);
       setPaperKey(history.state?.graphVisit || location.hash);
       setRoute(parseHash(window.location.hash));
       window.scrollTo({ top: 0, behavior: 'auto' });

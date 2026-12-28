@@ -99,10 +99,12 @@
 .index-subjects-title a { color: var(--muted); font-size: var(--text-xs); }
 .index-subjects-title a:hover { color: var(--brand); }
 .index-subjects nav { padding-block: var(--space-4); }
-.index-subjects nav a {
+.index-subjects nav :is(a, button) {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  width: 100%;
+  text-align: left;
   min-height: var(--space-10);
   color: var(--ink-secondary);
   outline-offset: calc(-1 * var(--space-05));
@@ -111,7 +113,7 @@
   font: var(--text-xs) var(--font-mono);
   color: var(--muted);
 }
-.index-subjects nav a:hover, .index-subjects nav [aria-current],
+.index-subjects nav :is(a, button):hover, .index-subjects nav [aria-current],
 .index-sources a:hover, .index-sources [aria-current] { color: var(--brand); }
 .index-subjects nav [aria-current], .index-sources [aria-current] { font-weight: 600; }
 .index-subjects [aria-current] span, .index-sources [aria-current] span { color: inherit; }
@@ -245,10 +247,11 @@
 .index-entry-foot {
   grid-area: foot;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   min-height: var(--control-sm);
   margin-top: var(--space-15);
-  gap: var(--space-5);
+  gap: 0 var(--space-5);
   color: var(--muted);
   font-size: var(--text-xs);
 }
@@ -260,7 +263,8 @@
   min-height: var(--control-sm);
   font-weight: 500;
 }
-.index-entry-foot a { position: relative; color: var(--ink); }
+.index-entry-foot .save-paper { font-size: inherit; }
+.index-entry-foot a { position: relative; color: var(--ink-secondary); }
 .index-entry-foot a:hover { color: var(--brand); }
 .index-graph {
   grid-area: graph;
@@ -270,7 +274,12 @@
   color: var(--brand);
   font-size: var(--text-sm);
 }
-.index-preview { width: 100%; max-width: calc(var(--space-10) * 4); }
+.index-preview {
+  width: 100%;
+  max-width: calc(var(--space-10) * 4);
+  transition: transform .36s var(--ease-out);
+}
+.index-entry:has(h2 a:is(:hover, :focus-visible)) .index-preview { transform: scale(1.055); }
 .index-graph > span svg { transition: transform .2s var(--ease-out); }
 .index-entry:has(h2 a:is(:hover, :focus-visible)) .index-graph span svg { transform: translateX(var(--space-1)); }
 
@@ -350,7 +359,11 @@
   .index-entry-meta > :nth-child(n + 3) { padding-left: var(--space-15); margin-left: var(--space-15); }
   .index-entry-body h2 { margin-top: var(--space-3); }
   .index-graph, .index-entry-foot { margin: var(--space-2) 0 0; }
-  .index-entry-foot { gap: var(--space-4); }
+  .index-entry-foot { column-gap: clamp(var(--space-15), 10vw - var(--space-6), var(--space-4)); }
+  .index-entry-foot a:not(.index-original) svg { display: none; }
+  .index-entry-foot .save-paper { min-width: var(--control-md); }
+  .index-entry-foot .save-paper span { display: none; }
+  .index-entry-foot .save-paper svg { width: var(--space-4); height: var(--space-4); }
   .index-entry-foot a, .index-graph > span { min-height: var(--control-md); }
   .index-preview { display: none; }
 }
