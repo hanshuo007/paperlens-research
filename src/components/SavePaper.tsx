@@ -1,5 +1,5 @@
 import { Bookmark } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { setPaperSaved, useLibrary } from '../hooks/useLibrary';
 import type { Paper } from '../types/paper';
@@ -12,6 +12,7 @@ interface SavePaperProps {
 }
 
 export function SavePaper({ paper, compact, onRemove }: SavePaperProps) {
+  const control = useRef<HTMLButtonElement>(null);
   const saved = useLibrary().some((item) => item.id === paper.id);
   const [error, setError] = useState(false);
   const action = saved ? '取消收藏' : '收藏';
@@ -24,6 +25,7 @@ export function SavePaper({ paper, compact, onRemove }: SavePaperProps) {
   return (
     <>
       <button
+        ref={control}
         type="button"
         className={compact ? 'save-paper is-compact' : 'save-paper'}
         aria-label={action + ' ' + paper.title}
@@ -43,7 +45,7 @@ export function SavePaper({ paper, compact, onRemove }: SavePaperProps) {
           <div role="alert" className="pl-toast">
             无法更新收藏，请检查浏览器的存储权限和空间。
           </div>,
-          document.body
+          control.current?.closest('dialog') ?? document.body
         )}
     </>
   );

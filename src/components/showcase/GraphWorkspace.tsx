@@ -6,6 +6,7 @@ import {
   ChartNoAxesGantt,
   ChevronUp,
   Copy,
+  Compass,
   Focus,
   GitCompareArrows,
   List,
@@ -32,6 +33,7 @@ import {
 } from '../../utils/search';
 import { formatBibTeX } from '../../utils/storage';
 import type { Layout } from './graphLayout';
+import { GraphTour } from './GraphTour';
 import { StarConstellation } from './StarConstellation';
 
 type Relation = StarLinkNode['relation'];
@@ -62,6 +64,9 @@ export function GraphWorkspace({ paper, onNavigate, onNotify }: GraphWorkspacePr
   const [hover, setHover] = useState<string | null>(null);
   const [focusRequest, setFocusRequest] = useState<{ id: string } | null>(null);
   const [expanded, setExpanded] = useState(visit.expanded);
+  const [tour, setTour] = useState(
+    () => new URLSearchParams(location.hash.split('?')[1]).get('tour') === '1'
+  );
   const [sheet, setSheet] = useState(false);
   const [list, setList] = useState(false);
   const [authors, setAuthors] = useState(false);
@@ -109,9 +114,14 @@ export function GraphWorkspace({ paper, onNavigate, onNotify }: GraphWorkspacePr
       params.set('b', pair.b);
       if (layout === 'time') params.set('layout', layout);
     }
+    if (tour) params.set('tour', '1');
     const hash = buildHash({ page: 'paper', id: paper.id }) + (params.size ? '?' + params : '');
-    if (location.hash !== hash) history.replaceState(history.state, '', hash);
-  }, [visit, layout, filter, selected, expanded, pair, slot, comparing, loading, paper.id]);
+    if (location.hash !== hash) {
+      const state = { ...history.state };
+      if (!tour) delete state.tourStop;
+      history.replaceState(state, '', hash);
+    }
+  }, [visit, layout, filter, selected, expanded, pair, slot, comparing, loading, paper.id, tour]);
   useEffect(() => {
     if (pair && !loading && !comparing) {
       setPair(null);
@@ -122,6 +132,12 @@ export function GraphWorkspace({ paper, onNavigate, onNotify }: GraphWorkspacePr
     () => (comparing || filter === 'all' ? all : all.filter((n) => n.relation === filter)),
     [all, filter, comparing]
   );
+  useEffect(() => {
+    if (tour && !loading && !nodes.length) {
+      setTour(false);
+      onNotify('这张星图暂无可导览的关联文献');
+    }
+  }, [tour, loading, nodes.length, onNotify]);
   const meta = nodes.find((n) => n.id === selected);
   const item = meta?.paper || paper;
   const read = buildHash({ page: 'paper', id: paper.id, read: true });
@@ -246,6 +262,7 @@ export function GraphWorkspace({ paper, onNavigate, onNotify }: GraphWorkspacePr
       },
       ...(nodes.length
         ? [
+            { label: '打开星图导览', words: 'tour', run: () => setTour(true) },
             {
               label: comparing ? '退出论文对比' : '打开论文对比',
               words: 'compare',
@@ -302,6 +319,18 @@ export function GraphWorkspace({ paper, onNavigate, onNotify }: GraphWorkspacePr
             <Search size={17} />
           </button>
         )}
+        {nodes.length > 0 && (
+          <button
+            className="tour-trigger"
+            aria-haspopup="dialog"
+            title="星图导览"
+            aria-label="星图导览"
+            onClick={() => setTour(true)}
+          >
+            <Compass size={16} />
+            导览
+          </button>
+        )}
         <ExplorationTrail trail={visit.trail} current={paper} />
         <div className="ws-layout" role="group" aria-label="图谱布局">
           <button aria-pressed={layout === 'orbit'} onClick={() => setLayout('orbit')}>
@@ -326,6 +355,18 @@ export function GraphWorkspace({ paper, onNavigate, onNotify }: GraphWorkspacePr
           {expanded ? <Minimize size={17} /> : <Maximize size={17} />}
         </button>
       </header>
+      {tour && !loading && nodes.length > 0 && (
+        <GraphTour
+          origin={paper}
+          nodes={nodes}
+          onClose={() => setTour(false)}
+          onLocate={(id) => {
+            setTour(false);
+            setSheet(false);
+            choose(id, true);
+          }}
+        />
+      )}
       <section className="ws-map" aria-label="交互星图">
         {pair && comparing ? (
           <PairControls
@@ -363,6 +404,7 @@ export function GraphWorkspace({ paper, onNavigate, onNotify }: GraphWorkspacePr
         <StarConstellation
           visit={visit}
           path={path}
+          touring={tour}
           previewStep={previewStep}
           fitRequest={fitRequest}
           onCompare={(a, b) => {

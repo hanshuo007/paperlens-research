@@ -1,6 +1,7 @@
-import { ChevronLeft, ChevronRight, ArrowUpRight, MoveHorizontal, RotateCcw } from 'lucide-react';
+import { ChevronLeft, ChevronRight, ArrowUpRight, Maximize2, MoveHorizontal, RotateCcw } from 'lucide-react';
 import { memo, useEffect, useMemo, useRef, useState, type MouseEvent, type PointerEvent } from 'react';
 import { CelestialGlobe } from './CelestialGlobe';
+import { buildHash } from '../../hooks/useHashRouter';
 import type { Paper } from '../../types/paper';
 import { buildCuratedStarNodes, buildStarGraphEdges } from '../../utils/search';
 
@@ -42,12 +43,12 @@ interface Drag {
 }
 
 function usePlateRotation() {
-  const [angle, setAngle] = useState(0);
+  const [angle, setAngle] = useState<number>(() => Number(history.state?.plate?.angle) || 0);
   const [dragging, setDragging] = useState(false);
   const drag = useRef<Drag | null>(null);
   const suppressClick = useRef(false);
   const frame = useRef(0);
-  const destination = useRef(0);
+  const destination = useRef(angle);
   useEffect(() => () => cancelAnimationFrame(frame.current), []);
 
   function settle(to: number, from = angle) {
@@ -191,12 +192,10 @@ const PlateGrid = memo(function PlateGrid() {
         <g transform="rotate(-24)">
           <ellipse rx="350" ry="95" />
           <ellipse rx="321" ry="88" strokeDasharray="2 4" />
-          <ellipse rx="289" ry="145" />
-          <ellipse rx="224" ry="98" />
-          <ellipse rx="92" ry="224" />
+
           <path d="M0 -245V245" />
         </g>
-        <ellipse rx="252" ry="117" transform="rotate(35)" />
+
         <ellipse rx="195" ry="234" transform="rotate(51)" strokeDasharray="3 5" />
       </g>
       <g strokeWidth=".85" opacity=".75">
@@ -204,9 +203,9 @@ const PlateGrid = memo(function PlateGrid() {
           <line key={i} y1="-225" y2={i % 10 ? -229 : -236} transform={`rotate(${i * 1.5})`} />
         ))}
       </g>
-      <g strokeWidth="1.1">
+      <g strokeWidth="1.1" opacity=".75">
         <ellipse rx="338" ry="92" transform="rotate(-24)" />
-        <ellipse rx="244" ry="66" transform="rotate(58)" opacity=".65" />
+
         {[
           [226, -161],
           [-265, -32],
@@ -227,19 +226,22 @@ export function AtlasPlate({
   paper,
   theme,
   onStep,
+  edition,
 }: {
   paper: Paper;
   theme: string;
   onStep: (by: number) => void;
+  edition: number;
 }) {
   const nodes = useMemo(() => buildCuratedStarNodes(paper).slice(0, marks.length), [paper]);
   const edges = useMemo(() => buildStarGraphEdges(paper, nodes), [paper, nodes]);
   const { angle, dragging, handlers, step, reset } = usePlateRotation();
+  const [aperture] = useState<number>(() => Number(history.state?.plate?.aperture) || 0);
   const turnControl = useRef<HTMLButtonElement>(null);
   const [hover, setHover] = useState<string | null>(null);
   const active = !dragging ? nodes.find((n) => n.id === hover) : undefined;
   const papers = [...nodes.map((n) => n.paper), paper];
-  const points = [...marks.slice(0, nodes.length).map((mark) => turn(mark, angle)), [cx, cy, 24]];
+  const points = [...marks.slice(0, nodes.length).map((mark) => turn(mark, angle)), [cx, cy, 18]];
   const positions = new Map(papers.map((p, i) => [p.id, points[i]]));
   return (
     <figure className="plate">
@@ -255,7 +257,7 @@ export function AtlasPlate({
         }}
       >
         <Stipple theme={theme} />
-        <CelestialGlobe theme={theme} angle={angle} />
+        <CelestialGlobe theme={theme} angle={angle} edition={Math.max(edition, 0)} aperture={aperture} />
         <svg
           className="plate-map"
           viewBox="0 0 696 522"
@@ -288,14 +290,15 @@ export function AtlasPlate({
               );
             })}
             {papers.map((p, i) => {
-              const [x, y, r] = points[i];
+              const [x, y, radius] = points[i];
+              const r = i === points.length - 1 ? radius : radius * 0.8;
               const main = p.id === paper.id;
               return (
                 <a
                   key={p.id}
                   href={`#/paper/${encodeURIComponent(p.id)}`}
                   aria-label={`打开星图 ${p.title}`}
-                  className={`plate-node ${main ? 'is-origin' : ''}`}
+                  className={`plate-node ${main ? 'is-origin' : i >= 4 ? 'is-secondary' : ''}`}
                   onPointerEnter={(e) => {
                     if (e.pointerType !== 'touch') setHover(p.id);
                   }}
@@ -312,11 +315,11 @@ export function AtlasPlate({
                     <circle className="plate-dot" r={r} fill="currentColor" />
                     {main && (
                       <>
-                        <circle r="35" fill="none" stroke="currentColor" strokeDasharray="1 3" />
+                        <circle r="30" fill="none" stroke="currentColor" strokeDasharray="1 3" />
                         <circle r="4" fill="var(--bg)" />
                       </>
                     )}
-                    <text textAnchor="middle" y={main ? 60 : r + 26}>
+                    <text textAnchor="middle" y={main ? 54 : r + 26}>
                       {surname(p)}
                       <tspan dx="7">{p.year}</tspan>
                     </text>
@@ -336,6 +339,15 @@ export function AtlasPlate({
         >
           <MoveHorizontal size={15} /> 旋转
         </button>
+        {edition >= 0 && (
+          <a
+            className="plate-expand"
+            href={buildHash({ page: 'gallery', index: edition, angle: angle % 360, aperture })}
+            title="全屏查看图版并保存海报"
+          >
+            <Maximize2 size={14} /> 图版展厅
+          </a>
+        )}
         {angle % 360 !== 0 && (
           <button
             type="button"

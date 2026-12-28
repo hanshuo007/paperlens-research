@@ -307,3 +307,48 @@
 @media (max-width: 599px) {
   .home-index header .home-resume { margin-inline: auto; gap: var(--space-1); font-size: var(--text-xs); }
 }
+
+/* A printed cover and the interactive frontispiece share one baseline. */
+.home-left h1 { font-size: var(--text-atlas); line-height: .88; letter-spacing: -.054em; }
+.home-left em { display: inline-block; letter-spacing: -.047em; }
+.home-left p { margin-top: var(--space-6); }
+.home-index header .home-rings { margin-left: auto; margin-right: var(--space-6); }
+.home-index header .home-resume + .home-rings { margin-left: 0; }
+.plate-art canvas:not(.plate-globe) { opacity: .57; }
+.plate-expand {
+  position: absolute;
+  right: 0;
+  top: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--control-md);
+  padding-inline: var(--space-2);
+  color: var(--brand);
+  border-radius: var(--radius-sm);
+  font-size: var(--text-sm);
+  transition: background .24s;
+}
+.plate-expand:hover { background: var(--brand-soft); }
+.plate-expand svg { transition: transform .23s var(--ease-out); }
+.plate-expand:hover svg { transform: scale(1.15); }
+.plate .plate-reset { left: 0; right: auto; top: var(--control-md); }
+.plate-node text { transition: opacity .24s; }
+.plate-art:not(:hover,:focus-within) .plate-node.is-secondary text { opacity: 0; }
+.plate-node.is-secondary:not(:hover,:focus-visible) .plate-dot { transform: scale(.82); }
+@media (max-width: 839px) {
+  .home-left p { margin-top: var(--space-3); }
+  .plate-expand { font-size: var(--text-xs); padding-inline: 0; gap: var(--space-1); }
+}
+@media (max-width: 599px) {
+  .home-index header .home-rings { margin-right: var(--space-4); }
+  .home-index header .home-resume + .home-rings { display: none; }
+  .plate .plate-reset { top: var(--control-sm); }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .plate-globe { view-transition-name: plate-art; }
+  ::view-transition-group(plate-art) { animation-duration: .62s; animation-timing-function: var(--ease-out); }
+  ::view-transition-old(root) { animation-duration: .19s; }
+  ::view-transition-new(root) { animation-duration: .36s; }
+}

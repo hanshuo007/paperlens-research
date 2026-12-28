@@ -159,6 +159,7 @@ export interface SearchFilters {
 
 export type RouteState =
   | { page: 'home' }
+  | { page: 'gallery'; index: number; angle?: number; aperture?: number }
   | { page: 'library' }
   | { page: 'explore'; query: string; discipline?: string }
   | { page: 'paper'; id: string; read?: boolean };

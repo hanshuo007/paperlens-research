@@ -1,5 +1,6 @@
-import { ArrowRight, ArrowUpRight, BookOpen, ChevronDown, Loader2, Search, X } from 'lucide-react';
+import { ArrowRight, ArrowUpRight, BookOpen, ChevronDown, LayoutGrid, List, Loader2, Search, X } from 'lucide-react';
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
+import { CitationPlates } from '../components/showcase/CitationPlates';
 import { SavePaper } from '../components/SavePaper';
 import { CATALOG_PAPERS } from '../data/catalog';
 import { DOMAINS, OPENALEX_DISCIPLINES } from '../data/domains';
@@ -30,6 +31,7 @@ interface Filters {
   query: string;
   disciplineId: string;
   online: boolean;
+  gallery: boolean;
   yearFrom: number;
   openAccessOnly: boolean;
   sortBy: 'recommended' | 'cites' | 'newest';
@@ -52,6 +54,7 @@ function readFilters(query: string, discipline: string): Filters {
     query,
     disciplineId: OPENALEX_DISCIPLINES.some((item) => item.id === discipline) ? discipline : 'all',
     online: source ? source === 'online' : defaultOnline(query),
+    gallery: params.get('view') === 'plates',
     yearFrom: START_YEARS.includes(year) ? year : 1900,
     openAccessOnly: params.get('oa') === '1',
     sortBy: sort === 'newest' || sort === 'cites' ? sort : 'recommended',
@@ -59,10 +62,11 @@ function readFilters(query: string, discipline: string): Filters {
   };
 }
 
-function indexHash({ query, disciplineId, yearFrom, sortBy, openAccessOnly, page, online }: Filters) {
+function indexHash({ query, disciplineId, yearFrom, sortBy, openAccessOnly, page, online, gallery }: Filters) {
   const [path, search] = buildHash({ page: 'explore', query, discipline: disciplineId }).split('?');
   const params = new URLSearchParams(search);
   if (online !== defaultOnline(query)) params.set('source', online ? 'online' : 'catalog');
+  if (gallery && !online) params.set('view', 'plates');
   if (yearFrom > 1900) params.set('year', String(yearFrom));
   if (openAccessOnly) params.set('oa', '1');
   if (sortBy !== 'recommended') params.set('sort', sortBy);
@@ -209,6 +213,7 @@ export function ExplorePage({ initialQuery, initialDiscipline = 'all' }: Explore
   const filters = readFilters(initialQuery.trim(), initialDiscipline);
   const { query, online, yearFrom, openAccessOnly, sortBy, disciplineId, page } = filters;
   const href = (update: Partial<Filters>) => indexHash({ ...filters, page: 1, ...update });
+  const gallery = !online && filters.gallery;
   const [draft, setDraft] = useState(query);
   const input = useRef<HTMLInputElement>(null);
   useEffect(() => setDraft(query), [query]);
@@ -249,26 +254,30 @@ export function ExplorePage({ initialQuery, initialDiscipline = 'all' }: Explore
   const submit = (text: string) => {
     const term = text.trim();
     setDraft(term);
-    const target = href({ query: term, online: term === query ? online : defaultOnline(term) });
+    const target = href({ query: term, online: gallery ? false : term === query ? online : defaultOnline(term) });
     if (target === window.location.hash && online && !loading) retry();
     else window.location.hash = target;
   };
 
   const moveBetweenPapers = (event: React.KeyboardEvent<HTMLElement>) => {
     if (event.nativeEvent.isComposing || event.altKey || event.metaKey || event.ctrlKey || event.shiftKey) return;
-    if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
-    const links = Array.from(event.currentTarget.querySelectorAll<HTMLAnchorElement>('.index-entry h2 a'));
+    const across = gallery && (event.key === 'ArrowLeft' || event.key === 'ArrowRight');
+    if (!across && event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
+    const links = Array.from(event.currentTarget.querySelectorAll<HTMLAnchorElement>('.index-entry h2 a, .folio h2 a'));
     const position = links.indexOf(event.target as HTMLAnchorElement);
     if (position < 0 && (event.target !== input.current || draft !== query || event.key !== 'ArrowDown')) return;
     if (!links.length) return;
     event.preventDefault();
-    if (event.key === 'ArrowUp' && position === 0) input.current?.focus();
-    else links[position + (event.key === 'ArrowDown' ? 1 : -1)]?.focus();
+    const grid = links[0].closest('.folio-grid');
+    const step = grid && !across ? getComputedStyle(grid).gridTemplateColumns.split(' ').length : 1;
+    if (position < 0) links[0].focus();
+    else if (event.key === 'ArrowUp' && position < step) input.current?.focus();
+    else links[position + (event.key === 'ArrowDown' || event.key === 'ArrowRight' ? step : -step)]?.focus();
   };
 
   return (
     <main className="explore-page anim-enter" onKeyDown={moveBetweenPapers}>
-      <header className="index-header">
+      <header className={online ? 'index-header' : 'index-header with-views'}>
         <div className="index-title">
           <h1>文献目录</h1>
           {filtered && <a href={reset}>重置筛选</a>}
@@ -297,6 +306,16 @@ export function ExplorePage({ initialQuery, initialDiscipline = 'all' }: Explore
           ) : <kbd className="kbd" aria-hidden="true">/</kbd>}
           <button type="submit" className="btn-primary">检索 <ArrowRight size={16} aria-hidden="true" /></button>
         </form>
+        {!online && (
+          <nav className="index-views" aria-label="目录视图">
+            <a href={href({ gallery: false, page: currentPage })} aria-current={!gallery ? 'true' : undefined}>
+              <List size={16} /> 列表
+            </a>
+            <a href={href({ gallery: true, page: currentPage })} aria-current={gallery ? 'true' : undefined}>
+              <LayoutGrid size={15} /> 图版
+            </a>
+          </nav>
+        )}
       </header>
 
       <aside className="index-subjects">
@@ -377,6 +396,8 @@ export function ExplorePage({ initialQuery, initialDiscipline = 'all' }: Explore
           <div className="empty-state" role="status">
             <Loader2 size={22} className="spin" aria-hidden="true" /> 正在检索…
           </div>
+        ) : gallery && papers.length ? (
+          <CitationPlates papers={papers} offset={offset} />
         ) : papers.length || preview.length ? (
           papers.map((paper, i) => <PaperEntry key={paper.id} paper={paper} number={offset + i + 1} />)
         ) : (

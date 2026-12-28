@@ -1,6 +1,7 @@
 import { ArrowRight, BookOpen, Search, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { lastPosition, type ReadingPosition } from '../hooks/readingPosition';
+import { LANDMARKS } from '../data/plates';
 import { EditionMark } from '../components/showcase/EditionMark';
 import { AtlasPlate } from '../components/showcase/AtlasPlate';
 import { CATALOG_PAPERS, getPaperById } from '../data/catalog';
@@ -12,13 +13,6 @@ interface HomeSearchPageProps {
   theme: 'light' | 'dark';
   onNavigate: (route: RouteState) => void;
 }
-
-const LANDMARKS: Array<{ id: string; shortLabel: string; discipline: string }> = [
-  { id: '1706.03762', shortLabel: 'Attention Is All You Need', discipline: '计算机' },
-  { id: 'W2125847683', shortLabel: 'Minds, Brains, and Programs', discipline: '哲学' },
-  { id: 'W2112349015', shortLabel: 'The Death of the Author', discipline: '文学' },
-  { id: 'W2096411220', shortLabel: 'Heuristics and Biases', discipline: '心理学' },
-];
 
 const QUICK_TOPICS = [
   { label: '哲学', discipline: 'philosophy' },
@@ -33,7 +27,9 @@ export function HomeSearchPage({ theme, onNavigate }: HomeSearchPageProps) {
   const [query, setQuery] = useState('');
   const [focused, setFocused] = useState(false);
   const [selectedIdx, setSelectedIdx] = useState(-1);
-  const [previewId, setPreviewId] = useState(LANDMARKS[0].id);
+  const [previewId, setPreviewId] = useState(
+    () => LANDMARKS[history.state?.plate?.index]?.id ?? LANDMARKS[0].id
+  );
   const [mark, setMark] = useState<ReadingPosition>();
   useEffect(() => {
     setMark(lastPosition());
@@ -135,11 +131,11 @@ export function HomeSearchPage({ theme, onNavigate }: HomeSearchPageProps) {
       <div className="home-split">
         <section className="home-left anim-enter">
           <h1>
-            Explore the
+            An atlas
             <br />
-            <em>literature.</em>
+            <em>of ideas.</em>
           </h1>
-          <p>检索学术文献，沿着星图追溯研究脉络。</p>
+          <p>从一篇论文出发，沿星图探索思想的来路。</p>
           <div
             className="home-search-wrap"
             ref={wrapRef}
@@ -251,7 +247,14 @@ export function HomeSearchPage({ theme, onNavigate }: HomeSearchPageProps) {
             ))}
           </div>
         </section>
-        {activePreview && <AtlasPlate paper={activePreview} theme={theme} onStep={turnPage} />}
+        {activePreview && (
+          <AtlasPlate
+            paper={activePreview}
+            theme={theme}
+            onStep={turnPage}
+            edition={landmarks.findIndex((p) => p.paper.id === activePreview.id)}
+          />
+        )}
       </div>
 
       <section className="home-index" aria-label="精选星图">
@@ -268,6 +271,9 @@ export function HomeSearchPage({ theme, onNavigate }: HomeSearchPageProps) {
               继续阅读 <span>{reading.title}</span> {mark.percent}%
             </a>
           )}
+          <a href="#/explore?view=plates" className="home-rings">
+            被引年轮 <ArrowRight size={15} />
+          </a>
           <a href="#/explore">
             全部文献 <ArrowRight size={15} />
           </a>

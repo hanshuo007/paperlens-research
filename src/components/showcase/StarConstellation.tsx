@@ -13,6 +13,7 @@ interface StarConstellationProps {
   path: ReadingPathStep[];
   previewStep: number | null;
   fitRequest: number;
+  touring: boolean;
   onCompare: (a: string, b: string) => void;
   origin: Paper;
   nodes: StarLinkNode[];
@@ -156,6 +157,7 @@ export function StarConstellation({
   path,
   previewStep,
   fitRequest,
+  touring,
   onCompare,
   origin,
   nodes,
@@ -186,6 +188,9 @@ export function StarConstellation({
     return index >= 0 ? index : null;
   });
   const [playing, setPlaying] = useState(false);
+  useEffect(() => {
+    if (touring) setPlaying(false);
+  }, [touring]);
   const yearIndex = cursor ?? years.length - 1;
   const until = years[yearIndex] || years.at(-1)!;
   const later = new Set(papers.filter((p) => p.year > until).map((p) => p.id));

@@ -1,11 +1,12 @@
 import { Check, Loader2 } from 'lucide-react';
-import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useInsertionEffect, useMemo, useRef, useState } from 'react';
 import { Navbar } from './components/Navbar';
 import { useHashRouter } from './hooks/useHashRouter';
 import { QuickAccess, type GraphCommands, type Shortcut } from './hooks/useQuickAccess';
 import { HomeSearchPage } from './pages/HomeSearchPage';
 import { storage } from './utils/storage';
 
+const GalleryPage = lazy(() => import('./pages/GalleryPage'));
 const PaperShowcasePage = lazy(() => import('./pages/PaperShowcasePage'));
 const QuickSearch = lazy(() => import('./components/QuickSearch'));
 const LibraryPage = lazy(() => import('./pages/LibraryPage').then((mod) => ({ default: mod.LibraryPage })));
@@ -22,6 +23,15 @@ export function App() {
   const toggleTheme = () => setTheme((t) => (t === 'dark' ? 'light' : 'dark'));
   const actions: Shortcut[] = [
     { label: '浏览文献目录', words: 'catalog explore', run: () => navigate({ page: 'explore', query: '' }) },
+    ...(route.page !== 'gallery'
+      ? [
+          {
+            label: '进入图版展厅',
+            words: 'gallery art 海报',
+            run: () => navigate({ page: 'gallery', index: 0 }),
+          },
+        ]
+      : []),
     { label: '打开我的收藏', words: 'library saved', run: () => navigate({ page: 'library' }) },
     ...(!graph.current
       ? [
@@ -42,7 +52,8 @@ export function App() {
       : []),
   ];
 
-  useLayoutEffect(() => {
+  // Canvas layouts read the active theme tokens before their first draw.
+  useInsertionEffect(() => {
     document.documentElement.dataset.theme = theme;
     storage.setTheme(theme);
   }, [theme]);
@@ -65,7 +76,7 @@ export function App() {
 
   return (
     <QuickAccess.Provider value={access}>
-      <Navbar route={route} theme={theme} onToggleTheme={toggleTheme} />
+      {route.page !== 'gallery' && <Navbar route={route} theme={theme} onToggleTheme={toggleTheme} />}
       <Suspense
         fallback={
           <div role="status" className="empty-state">
@@ -74,6 +85,9 @@ export function App() {
           </div>
         }
       >
+        {route.page === 'gallery' && (
+          <GalleryPage initial={route} theme={theme} onToggleTheme={toggleTheme} />
+        )}
         {route.page === 'home' && <HomeSearchPage theme={theme} onNavigate={navigate} />}
         {route.page === 'explore' && (
           <ExplorePage
