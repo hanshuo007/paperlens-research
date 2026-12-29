@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-CN" data-theme="light">
+<html lang="zh-CN" data-theme="dark">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -10,19 +10,13 @@
       (function () {
         try {
           var saved = localStorage.getItem('paperlens.theme.v3');
-          if (saved === 'dark' || saved === 'light') {
-            document.documentElement.dataset.theme = saved;
-          } else {
-            document.documentElement.dataset.theme = 'light';
-          }
-        } catch (e) {
-          document.documentElement.dataset.theme = 'light';
-        }
+          if (saved === 'light') document.documentElement.dataset.theme = saved;
+        } catch (e) { /* Storage may be disabled. Keep the default theme. */ }
       })();
     </script>
-    <script type="module" crossorigin src="./assets/index-d7sWqto7.js"></script>
+    <script type="module" crossorigin src="./assets/index-FgjyAA1E.js"></script>
     <link rel="modulepreload" crossorigin href="./assets/catalog-BetwS1yM.js">
-    <link rel="stylesheet" crossorigin href="./assets/index-Dnkmj_x8.css">
+    <link rel="stylesheet" crossorigin href="./assets/index-BzQZQp9Y.css">
   </head>
   <body>
     <div id="root"></div>
