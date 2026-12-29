@@ -257,7 +257,12 @@ export function AtlasPlate({
         }}
       >
         <Stipple theme={theme} />
-        <CelestialGlobe theme={theme} angle={angle} edition={Math.max(edition, 0)} aperture={aperture} />
+        <CelestialGlobe
+          theme={theme}
+          angle={angle}
+          edition={edition >= 0 ? edition : paper.year % 4}
+          aperture={aperture}
+        />
         <svg
           className="plate-map"
           viewBox="0 0 696 522"
@@ -339,6 +344,11 @@ export function AtlasPlate({
         >
           <MoveHorizontal size={15} /> 旋转
         </button>
+        {edition < 0 && (
+          <a className="plate-expand" href={buildHash({ page: 'paper', id: paper.id, read: true })}>
+            {paper.digest ? '中文导读' : '精读论文'} <ArrowUpRight size={14} />
+          </a>
+        )}
         {edition >= 0 && (
           <a
             className="plate-expand"
@@ -372,7 +382,9 @@ export function AtlasPlate({
           key={paper.id}
           href={`#/paper/${encodeURIComponent(active?.id || paper.id)}`}
         >
-          <span>{active?.paper.title || paper.title}</span>
+          <span>
+            {active?.paper.digest?.titleZh || active?.paper.title || paper.digest?.titleZh || paper.title}
+          </span>
           <span>
             打开星图 <ArrowUpRight size={15} />
           </span>

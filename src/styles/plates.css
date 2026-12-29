@@ -127,3 +127,36 @@
   .folio-years button { padding-inline: var(--space-1); }
   .folio-figure { max-width: var(--measure-popover); align-self: center; }
 }
+
+.folio-periods button {
+  min-width: var(--control-search);
+  font: 500 var(--text-sm) var(--font-sans);
+}
+.folio-center-year { font: 500 var(--text-2xs) var(--font-mono); }
+.folio-original {
+  color: var(--ink-secondary);
+  font: 450 var(--text-md)/var(--lh-snug) var(--font-display);
+  margin: 0 0 var(--space-2);
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+/* Leave enough room for the publication range and total on one line. */
+.folio-grid.has-atlas {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, calc(var(--measure-rail) + var(--space-16) + var(--space-4))), 1fr));
+}
+.has-atlas .folio h2 { line-height: var(--lh-snug); }
+.has-atlas .folio-stats { flex-wrap: wrap; gap: var(--space-1) var(--space-2); }
+.has-atlas .folio-stats > strong { color: var(--muted); }
+.has-atlas .folio-stats > span { white-space: nowrap; }
+.folio-chronology { transition: transform .65s var(--ease-out); }
+.folio:has(h2 a:is(:hover,:focus-visible)) .folio-chronology { transform: scale(1.035); }
+@media (max-width: 1023px) {
+  .folio-periods button { flex: 1; }
+  .folio-grid.has-atlas { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 599px) {
+  .folio-grid.has-atlas { grid-template-columns: minmax(0,1fr); }
+}

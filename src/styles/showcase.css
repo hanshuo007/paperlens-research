@@ -783,3 +783,10 @@
   .formula-card, .dr-card { padding: var(--space-3); }
   .dr-top-nav a, .dr-top-nav button { padding-inline: var(--space-2); }
 }
+
+.ws-detail .ws-original-title {
+  font: 460 var(--text-lg)/var(--lh-snug) var(--font-display);
+  color: var(--ink-secondary);
+  margin: var(--space-3) 0;
+  overflow-wrap: anywhere;
+}

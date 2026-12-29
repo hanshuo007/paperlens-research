@@ -1,8 +1,14 @@
 import { CATALOG_PAPERS, hydratePaper } from '../data/catalog';
-import { OPENALEX_DISCIPLINES } from '../data/domains';
+import { topicsFor } from '../data/edition';
+import { DOMAINS, OPENALEX_DISCIPLINES } from '../data/domains';
 import type { DomainId, LabType, Paper, RawPaper, SearchFilters } from '../types/paper';
 
 const SYNONYMS: Record<string, string[]> = {
+  ai: ['人工智能', 'artificial intelligence', 'neural network', 'machine learning', '强化学习', '深度学习','大语言模型','神经网络'],
+  人工智能: ['artificial intelligence','ai','神经网络','机器学习','大语言模型','强化学习'],
+  相对论: ['relativity','爱因斯坦','einstein'],
+  图灵: ['turing'],
+  黑洞成像: ['m87'],
   注意力: ['attention', 'transformer', 'self-attention'],
   transformer: ['attention', '注意力', 'vit', 'dit'],
   大模型: ['llm', 'gpt', 'llama', 'deepseek', 'language model'],
@@ -165,7 +171,7 @@ function expandTerms(query: string): string[] {
   const terms = new Set<string>(baseTokens);
   for (const token of baseTokens) {
     for (const [k, vals] of Object.entries(SYNONYMS)) {
-      if (token.includes(k) || k.includes(token)) {
+      if (token === k || (k.length > 1 && /[一-龥]/.test(k) && token.includes(k))) {
         vals.forEach((v) => terms.add(v.toLowerCase()));
       }
     }
@@ -173,34 +179,93 @@ function expandTerms(query: string): string[] {
   return Array.from(terms);
 }
 
+// Cache normalized fields so the three search surfaces can rank a long author list
+// on each keystroke without repeatedly stripping accents or joining strings.
+const authorAliases = new Map(
+  Object.entries({
+    爱因斯坦: 'einstein',
+    图灵: 'turing',
+    香农: 'shannon',
+    纳什: 'nash',
+    罗素: 'russell',
+    杨立昆: 'lecun',
+    辛顿: 'hinton',
+    卡尼曼: 'kahneman',
+    班杜拉: 'bandura',
+    库恩: 'kuhn',
+    巴特: 'barthes',
+    罗尔斯: 'rawls',
+    塞尔: 'searle',
+    阿伦特: 'arendt',
+  })
+);
+const searchEntries = new WeakMap<Paper, string[]>();
+const simplify = (text: string) =>
+  text
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[‐‑–—]/g, '-');
+const queries = new Map<string, string[]>();
+function termsFor(query: string) {
+  if (queries.has(query)) return queries.get(query)!;
+  if (queries.size >= 64) queries.clear();
+  const terms = expandTerms(query).map(simplify);
+  queries.set(query, terms);
+  return terms;
+}
+function containsTerm(text: string, term: string) {
+  // Avoid treating the initials AI as a match in words such as air or trial.
+  if (/^[a-z]{2,3}$/.test(term)) return text.split(/[^a-z0-9]+/).includes(term);
+  return text.includes(term);
+}
 export function scorePaperMatch(paper: Paper, query: string): number {
-  const norm = normalizeQuery(query);
+  const norm = simplify(normalizeQuery(query));
   if (!norm) return 1;
-  if (paper.id.toLowerCase() === norm || paper.doi?.toLowerCase() === norm) return 120;
-  if (paper.id.toLowerCase().includes(norm)) return 90;
-
-  const title = paper.title.toLowerCase();
-  if (title === norm) return 150;
-  const brief = paper.brief.toLowerCase();
-  const tags = paper.tags.join(' ').toLowerCase();
-  const authors = paper.authors.join(' ').toLowerCase();
-  const venue = paper.venue.toLowerCase();
-
-  let score = 0;
-  if (title.includes(norm)) score += 60;
-  if (tags.includes(norm)) score += 52;
-  if (brief.includes(norm)) score += 28;
-  if (authors.includes(norm)) score += 26;
-
-  const terms = expandTerms(norm);
-  for (const t of terms) {
-    if (title.includes(t)) score += 16;
-    if (tags.includes(t)) score += 14;
-    if (brief.includes(t)) score += 8;
-    if (authors.includes(t)) score += 6;
-    if (venue.includes(t)) score += 4;
+  if (paper.id.toLowerCase() === norm || paper.doi?.toLowerCase() === norm) return 280;
+  if (/^\d{4}$/.test(norm)) return paper.year === Number(norm) ? 150 : 0;
+  if (norm.startsWith('10.') && norm.includes('/')) return 0;
+  let fields = searchEntries.get(paper);
+  if (!fields) {
+    fields = [
+      paper.title,
+      paper.digest?.titleZh ?? '',
+      [...paper.tags, ...topicsFor(paper.id), DOMAINS[paper.category].label].join(' '),
+      paper.authors.join(' '),
+      paper.brief,
+      paper.venue,
+    ].map(simplify);
+    searchEntries.set(paper, fields);
   }
-  return score > 0 ? score + paper.impactScore * 2.2 : 0;
+  const [title, zh, tags, authors, brief, venue] = fields;
+  if (title === norm || zh === norm) return 240;
+  if (paper.id.toLowerCase().includes(norm) && norm.length >= 5) return 135;
+  let score = 0;
+  if (paper.tags.some((t) => t.toLowerCase() === norm)) score += 50;
+  const alias = authorAliases.get(norm);
+  if (alias && authors.includes(alias)) score += 130;
+  if (containsTerm(title, norm) || containsTerm(zh, norm)) score += 84;
+  if (containsTerm(tags, norm)) score += 54;
+  if (containsTerm(authors, norm)) score += 50;
+  if (containsTerm(brief, norm)) score += 24;
+  if (containsTerm(venue, norm)) score += 12;
+  if (!score && norm.includes(' ')) {
+    const tokens = norm.split(/\s+/).filter(Boolean);
+    if (!tokens.every((t) => t === String(paper.year) || fields!.some((text) => containsTerm(text, t))))
+      return 0;
+    score = 45;
+  }
+  if (!score && norm.length > 1) {
+    for (const term of termsFor(norm)) {
+      if (term === norm) continue;
+      const contains = (text: string) => containsTerm(text, term);
+      if (contains(title) || contains(zh)) score += 12;
+      if (contains(tags)) score += 9;
+      if (contains(brief) || contains(authors)) score += 5;
+    }
+    score = Math.min(score, 36);
+  }
+  return score ? score + paper.impactScore : 0;
 }
 
 export function filterAndSortPapers(papers: Paper[], filters: SearchFilters): Paper[] {
@@ -802,21 +867,95 @@ export interface StarGraphEdge {
 // A connection is a reading recommendation. Neither chronology nor the number
 // of citations establishes that two papers cite one another.
 const graphStopWords = new Set([
-  'with', 'from', 'that', 'this', 'using', 'into', 'based', 'towards', 'learning',
-  'neural', 'model', 'models', 'modeling', 'study', 'analysis', 'method', 'approach',
-  'paper', 'high', 'deep', 'large', 'theory', 'under', 'through', 'need', 'review',
-  'systematic', 'effects', 'programmable', 'toward', 'role', 'research', 'case', 'other',
+  'with',
+  'from',
+  'that',
+  'this',
+  'using',
+  'into',
+  'based',
+  'towards',
+  'learning',
+  'neural',
+  'model',
+  'models',
+  'modeling',
+  'study',
+  'analysis',
+  'method',
+  'approach',
+  'paper',
+  'high',
+  'deep',
+  'large',
+  'theory',
+  'under',
+  'through',
+  'need',
+  'review',
+  'their',
+  'between',
+  'than',
+  'have',
+  'more',
+  'without',
+  'using',
+  'also',
+  'there',
+  'over',
+  'about',
+  'some',
+  'these',
+  'beyond',
+  'evidence',
+  'first',
+  'systems',
+  'which',
+  'when',
+  'what',
+  'data',
+  'principles',
+  'impact',
+  'different',
+  'like',
+  'years',
+  'people',
+  'general',
+  'based',
+  'global',
+  'science',
+  'power',
+  'single',
+  'physical',
+  'social',
+  'from',
+  'point',
+  'process',
+  'problem',
+  'systematic',
+  'effects',
+  'programmable',
+  'toward',
+  'role',
+  'research',
+  'case',
+  'other',
 ]);
 
 function getTopKeywords(title: string): string[] {
   const lower = title.toLowerCase();
   const hasHan = /\p{Script=Han}/u;
-  const tokens = hasHan.test(lower) && typeof Intl.Segmenter === 'function'
-    ? [...new Intl.Segmenter('zh', { granularity: 'word' }).segment(lower)].filter((s) => s.isWordLike).map((s) => s.segment)
-    : lower.match(/[\p{L}\p{N}]+/gu) || [];
-  return [...new Set(tokens.filter((w) =>
-    w.length >= (hasHan.test(w) ? 2 : 4) && !graphStopWords.has(w) && !/^\d+$/.test(w)
-  ))];
+  const tokens =
+    hasHan.test(lower) && typeof Intl.Segmenter === 'function'
+      ? [...new Intl.Segmenter('zh', { granularity: 'word' }).segment(lower)]
+          .filter((s) => s.isWordLike)
+          .map((s) => s.segment)
+      : lower.match(/[\p{L}\p{N}]+/gu) || [];
+  return [
+    ...new Set(
+      tokens.filter((w) => w.length >= (hasHan.test(w) ? 2 : 4) && !graphStopWords.has(w) && !/^\d+$/.test(w))
+    ),
+  ];
 }
 
 // Publisher names, access flags and awards are not subject terms.
@@ -839,9 +978,18 @@ function commonTerms(a: Paper, b: Paper): string[] {
   const shared = [...graphTerms(a)].filter(([key]) => terms.has(key)).map(([, term]) => term);
   // Avoid merging unrelated senses of a lone keyword across collections
   // (for example, power transformers and neural transformers).
+  if (
+    (a.digest || b.digest) &&
+    shared.length === 1 &&
+    a.category !== b.category &&
+    !a.tags.some((t) => t.toLowerCase() === shared[0].toLowerCase()) &&
+    !b.tags.some((t) => t.toLowerCase() === shared[0].toLowerCase())
+  )
+    return [];
   if (shared.length === 1 && (a.source !== 'curated' || b.source !== 'curated')) {
     if (a.source !== b.source || a.category !== b.category) return [];
-    if (/^(transformers?|attention|networks?|systems?|agent|language|memory|design)$/i.test(shared[0])) return [];
+    if (/^(transformers?|attention|networks?|systems?|agent|language|memory|design)$/i.test(shared[0]))
+      return [];
   }
   return shared;
 }
@@ -870,7 +1018,17 @@ function takeUnique(origin: Paper, candidates: StarLinkNode[]): StarLinkNode[] {
 }
 
 const humanStudies = new Set<DomainId>(['humanities', 'literature', 'philosophy', 'psychology', 'economics']);
-const computing = new Set<DomainId>(['nlp', 'llm', 'ml', 'cv', 'systems', 'graph', 'generative', 'multimodal', 'rl']);
+const computing = new Set<DomainId>([
+  'nlp',
+  'llm',
+  'ml',
+  'cv',
+  'systems',
+  'graph',
+  'generative',
+  'multimodal',
+  'rl',
+]);
 
 function relationOf(a: Paper, b: Paper): StarLinkNode['relation'] {
   if (a.category !== b.category && !(computing.has(a.category) && computing.has(b.category))) return 'cross';
@@ -900,9 +1058,30 @@ function pairKey(a: string, b: string): string {
 }
 const notes = new Map(readingNotes.map(([a, b, note]) => [pairKey(a, b), note]));
 function directNote(a: Paper, b: Paper): string | undefined {
-  return notes.get(pairKey(a.id, b.id))
-    || a.constellation.find((c) => c.id === b.id)?.label
-    || b.constellation.find((c) => c.id === a.id)?.label;
+  const cites = (from: Paper, to: Paper) => from.digest?.references.includes(to.id);
+  if (cites(a, b) || cites(b, a)) {
+    const [from, to] = cites(a, b) ? [a, b] : [b, a];
+    return (
+      'Crossref 参考文献 · 《' +
+      (from.digest?.titleZh || from.title) +
+      '》引用了《' +
+      (to.digest?.titleZh || to.title) +
+      '》。'
+    );
+  }
+  return (
+    notes.get(pairKey(a.id, b.id)) ||
+    a.constellation.find((c) => c.id === b.id)?.label ||
+    b.constellation.find((c) => c.id === a.id)?.label ||
+    sharedTopic(a, b)
+  );
+}
+
+function sharedTopic(a: Paper, b: Paper) {
+  if (!a.digest && !b.digest) return;
+  const names = topicsFor(b.id);
+  const shared = topicsFor(a.id).find((t) => names.includes(t));
+  return shared ? '主题对读 · ' + shared : undefined;
 }
 
 export function buildCuratedStarNodes(paper: Paper): StarLinkNode[] {
@@ -921,7 +1100,15 @@ export function buildCuratedStarNodes(paper: Paper): StarLinkNode[] {
     let strength: number;
     if (note) {
       label = note;
-      strength = outgoing >= 0 ? 0.98 - outgoing * 0.01 : 0.86;
+      const verified =
+        origin.digest?.references.includes(candidate.id) || candidate.digest?.references.includes(origin.id);
+      strength = verified
+        ? 1
+        : outgoing >= 0
+          ? 0.98 - outgoing * 0.01
+          : note.startsWith('主题对读')
+            ? 0.84
+            : 0.86;
     } else if (sharedConcepts.length) {
       label = termLabel(sharedConcepts);
       strength = Math.min(0.8, 0.6 + sharedConcepts.length * 0.06);
@@ -933,13 +1120,16 @@ export function buildCuratedStarNodes(paper: Paper): StarLinkNode[] {
       const via = bridges[0];
       const author = via.authors[0].split(' ').at(-1);
       label = '延伸阅读 · 经由 ' + author + '（' + via.year + '）的《' + via.title.split(':')[0] + '》相连。';
-      const adjacent = relation !== 'cross'
-        || (humanStudies.has(origin.category) && humanStudies.has(candidate.category));
+      const adjacent =
+        relation !== 'cross' || (humanStudies.has(origin.category) && humanStudies.has(candidate.category));
       strength = Math.min(0.62, 0.4 + bridges.length * 0.05 + (adjacent ? 0.1 : 0));
     }
     candidates.push({ id: candidate.id, paper: candidate, relation, label, sharedConcepts, strength });
   }
-  return takeUnique(paper, candidates.sort((a, b) => b.strength - a.strength));
+  return takeUnique(
+    paper,
+    candidates.sort((a, b) => b.strength - a.strength)
+  );
 }
 
 export function buildStarGraphEdges(origin: Paper, nodes: StarLinkNode[]): StarGraphEdge[] {

@@ -352,3 +352,54 @@
   ::view-transition-old(root) { animation-duration: .19s; }
   ::view-transition-new(root) { animation-duration: .36s; }
 }
+
+/* Latest acquisitions and the rotating reading shelf. */
+.home-edition {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--control-md);
+  margin-bottom: var(--space-4);
+  font-size: var(--text-sm);
+  color: var(--brand);
+  font-variant-numeric: tabular-nums;
+}
+.home-edition svg:first-child { width: var(--space-12); }
+.home-edition svg { transition: transform .32s var(--ease-out); }
+.home-edition:hover svg:first-child { transform: skewX(-16deg); }
+.home-edition:hover svg:last-child { transform: translate(var(--space-05),calc(-1 * var(--space-05))); }
+.home-dropdown-meta span { white-space: nowrap; }
+.home-dropdown-meta span:last-child { overflow: hidden; text-overflow: ellipsis; }
+.home-index header { justify-content: start; }
+.home-index header b { font: 500 var(--text-xs) var(--font-mono); }
+.home-change {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-15);
+  margin-left: var(--space-4);
+  font-size: var(--text-xs);
+  color: var(--muted);
+  min-height: var(--control-md);
+}
+.home-change svg { transition: transform .42s var(--ease-out); }
+.home-change:hover { color: var(--brand); }
+.home-change:hover svg { transform: rotate(135deg); }
+.home-change:active svg { transform: rotate(235deg); }
+.home-index-list .home-index-title.is-zh { font-size: var(--text-lg); line-height: var(--lh-snug); }
+.home-index-list .home-index-meta { font-variant-numeric: tabular-nums; }
+@media (max-width: 839px) {
+  .home-edition { margin-bottom: var(--space-2); }
+}
+@media (max-width: 599px) {
+  .home-left { padding-top: 0; }
+  .home-edition { font-size: var(--text-xs); min-height: var(--control-sm); }
+  .home-edition svg:first-child { width: var(--space-8); }
+  .home-change { margin-left: var(--space-3); }
+  .home-index header .home-rings { margin-right: var(--space-3); font-size: var(--text-xs); }
+  .home-index header .home-rings svg { display:none; }
+  .home-index header a:last-child { font-size: var(--text-xs); gap: var(--space-1); }
+  .home-index header:has(.home-resume) { flex-wrap: wrap; }
+  .home-index header .home-resume { order: 1; width: 100%; }
+  .home-index header .home-resume span { display: inline; max-width: 55%; }
+  .home-index header:has(.home-resume) a:last-child { margin-left: auto; }
+}

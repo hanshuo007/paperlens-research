@@ -1,10 +1,17 @@
 import type { Paper, RawPaper } from '../types/paper';
+import { ADDITIONS, EDITION_DATE } from './edition';
 import { PAPERS_PART_1 } from './papersPart1';
 import { PAPERS_PART_2 } from './papersPart2';
 import { PAPERS_PART_3 } from './papersPart3';
 import { PAPERS_PART_4 } from './papersPart4';
 
-const ALL_RAW_PAPERS: RawPaper[] = [...PAPERS_PART_1, ...PAPERS_PART_2, ...PAPERS_PART_3, ...PAPERS_PART_4];
+const ALL_RAW_PAPERS: RawPaper[] = [
+  ...PAPERS_PART_1,
+  ...PAPERS_PART_2,
+  ...PAPERS_PART_3,
+  ...PAPERS_PART_4,
+  ...ADDITIONS,
+];
 
 const PEAK_TOTAL_CITES = Math.max(...ALL_RAW_PAPERS.map((p) => p.cites), 1);
 const PEAK_2026_CITES = Math.max(...ALL_RAW_PAPERS.map((p) => p.history['2026'] ?? 0), 1);
@@ -18,7 +25,7 @@ export function computeImpactScore(cites: number, cites2026: number): number {
 
 export function hydratePaper(raw: RawPaper): Paper {
   const cites2026 = raw.history['2026'] ?? 0;
-  const isExternalId = raw.id.startsWith('W') || raw.source === 'openalex';
+  const isExternalId = raw.id.startsWith('W') || raw.id.startsWith('doi:') || raw.source === 'openalex';
   return {
     ...raw,
     cites2026,
@@ -55,7 +62,8 @@ const YEAR_SET = new Set(CATALOG_PAPERS.map((p) => p.year).filter((y) => y >= 20
 const SORTED_YEARS = Array.from(YEAR_SET).sort((a, b) => a - b);
 
 export const CATALOG_STATS = {
-  asOf: '2026-12-25',
+  asOf: EDITION_DATE,
+  additions: ADDITIONS.length,
   count: CATALOG_PAPERS.length,
   peakTotalCites: PEAK_TOTAL_CITES,
   peak2026Cites: PEAK_2026_CITES,

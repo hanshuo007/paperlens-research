@@ -61,10 +61,10 @@ export default function QuickSearch({ graph, actions, navigate, close }: Props) 
       )) {
         seen.add(p.id);
         results.push({
-          label: p.title,
+          label: p.digest?.titleZh || p.title,
           group,
           icon,
-          detail: [p.authors[0], p.year, p.venue].filter(Boolean).join(' · '),
+          detail: [p.authors[0], p.year, p.digest ? p.title : p.venue].filter(Boolean).join(' · '),
           run: () =>
             graph && group === '图中定位' ? graph.locate(p.id) : navigate({ page: 'paper', id: p.id }),
         });

@@ -1,5 +1,6 @@
 import { ArrowLeft, Loader2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { DigestReading } from '../components/showcase/DigestReading';
 import { ReadingGuide } from '../components/showcase/ReadingGuide';
 import { lastPosition, type ReadingLens } from '../hooks/readingPosition';
 import { SavePaper } from '../components/SavePaper';
@@ -59,7 +60,7 @@ export default function PaperShowcasePage({
   }, [paperId, paper]);
 
   useEffect(() => {
-    document.title = paper ? paper.title + ' · PaperLens' : 'PaperLens';
+    document.title = paper ? (paper.digest?.titleZh || paper.title) + ' · PaperLens' : 'PaperLens';
     return () => {
       document.title = 'PaperLens · 论文检索与关系星图';
     };
@@ -95,6 +96,7 @@ export default function PaperShowcasePage({
       {paper.source === 'curated' && (
         <ReadingGuide
           id={paper.id}
+          digest={Boolean(paper.digest)}
           lens={lens}
           resume={resume}
           large={large}
@@ -128,20 +130,23 @@ export default function PaperShowcasePage({
         </div>
       </div>
 
-      <header id="reading-0" className="dr-header">
-        <div className="dr-badges">
-          {paper.source === 'curated' && <DomainBadge domain={paper.category} theme={theme} />}
-          <span className="dr-meta-text">{paper.venue}</span>
-          <span className="dr-meta-text">{paper.date}</span>
-          <span className="dr-meta-text">引用 {paper.cites.toLocaleString()}</span>
-          {paper.isOpenAccess && <span className="oa-tag">OA 免费全文</span>}
-        </div>
-        <h1 className="dr-title">{paper.title}</h1>
-        {paper.source === 'curated' && <p className="dr-brief">{paper.brief}</p>}
-        <div className="dr-authors">{paper.authors.join(', ')}</div>
-      </header>
+      {paper.digest && <DigestReading paper={paper} />}
+      {!paper.digest && (
+        <header id="reading-0" className="dr-header">
+          <div className="dr-badges">
+            {paper.source === 'curated' && <DomainBadge domain={paper.category} theme={theme} />}
+            <span className="dr-meta-text">{paper.venue}</span>
+            <span className="dr-meta-text">{paper.date}</span>
+            <span className="dr-meta-text">引用 {paper.cites.toLocaleString()}</span>
+            {paper.isOpenAccess && <span className="oa-tag">OA 免费全文</span>}
+          </div>
+          <h1 className="dr-title">{paper.title}</h1>
+          {paper.source === 'curated' && <p className="dr-brief">{paper.brief}</p>}
+          <div className="dr-authors">{paper.authors.join(', ')}</div>
+        </header>
+      )}
 
-      {paper.source !== 'curated' ? (
+      {paper.digest ? null : paper.source !== 'curated' ? (
         <section className="dr-section">
           <div className="dr-section-head">
             <h2>摘要</h2>

@@ -81,6 +81,8 @@ export function LibraryPage({ onNotify }: { onNotify: (message: string) => void 
   const matches = papers.filter((paper) => {
     const text = [
       paper.title,
+      paper.digest?.titleZh,
+      ...(paper.digest?.topics ?? []),
       ...paper.authors,
       paper.year,
       paper.venue,

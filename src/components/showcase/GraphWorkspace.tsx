@@ -142,7 +142,7 @@ export function GraphWorkspace({ paper, onNavigate, onNotify }: GraphWorkspacePr
   const item = meta?.paper || paper;
   const read = buildHash({ page: 'paper', id: paper.id, read: true });
   const listed = nodes.filter((n) =>
-    [n.paper.title, n.paper.year, ...n.paper.authors]
+    [n.paper.title, n.paper.digest?.titleZh, n.paper.year, ...n.paper.tags, ...n.paper.authors]
       .join(' ')
       .toLowerCase()
       .includes(find.trim().toLowerCase())
@@ -312,7 +312,7 @@ export function GraphWorkspace({ paper, onNavigate, onNotify }: GraphWorkspacePr
           <ArrowLeft size={18} />
         </button>
         <button className="ws-title" onClick={() => choose(paper.id, true)} title={paper.title}>
-          {paper.title}
+          {paper.digest?.titleZh || paper.title}
         </button>
         {expanded && (
           <button className="ws-tool" onClick={openSearch} aria-label="查找图中论文" title="查找图中论文 (/)">
@@ -455,7 +455,7 @@ export function GraphWorkspace({ paper, onNavigate, onNotify }: GraphWorkspacePr
             >
               {comparing
                 ? path[0].from.authors[0] + ' ↔ ' + path[path.length - 1].to.authors[0]
-                : item.title}
+                : item.digest?.titleZh || item.title}
             </strong>
           </span>
           <ChevronUp size={17} />
@@ -590,7 +590,7 @@ export function GraphWorkspace({ paper, onNavigate, onNotify }: GraphWorkspacePr
                   <span>
                     {n.paper.year} · {relations[n.relation]} · {n.paper.authors[0]}
                   </span>
-                  <strong>{n.paper.title}</strong>
+                  <strong>{n.paper.digest?.titleZh || n.paper.title}</strong>
                 </button>
               ))}
             </div>
@@ -606,7 +606,8 @@ export function GraphWorkspace({ paper, onNavigate, onNotify }: GraphWorkspacePr
                   </button>
                 </div>
               </div>
-              <h1 aria-live="polite">{item.title}</h1>
+              <h1 aria-live="polite">{item.digest?.titleZh || item.title}</h1>
+              {item.digest && <p className="ws-original-title">{item.title}</p>}
               <div className="ws-authors">
                 {(authors ? item.authors : item.authors.slice(0, 3)).join(', ')}
                 {item.authors.length > 3 && (
@@ -638,7 +639,7 @@ export function GraphWorkspace({ paper, onNavigate, onNotify }: GraphWorkspacePr
               ) : (
                 <a className="btn-primary ws-cta" href={read}>
                   <BookOpen size={16} />
-                  {paper.source === 'curated' ? '深度精读' : '阅读摘要'}
+                  {paper.digest ? '中文导读' : paper.source === 'curated' ? '深度精读' : '阅读摘要'}
                 </a>
               )}
               <div className="ws-links">
@@ -665,6 +666,12 @@ export function GraphWorkspace({ paper, onNavigate, onNotify }: GraphWorkspacePr
                 <h2>内容提要</h2>
                 <p>{item.source === 'curated' ? item.brief || item.intuition : item.intuition}</p>
               </section>
+              {item.digest && (
+                <section>
+                  <h2>阅读问题</h2>
+                  <p>{item.digest.question}</p>
+                </section>
+              )}
               {item.source === 'curated' && item.keyTakeaways.length > 0 && (
                 <section>
                   <h2>主要观点</h2>

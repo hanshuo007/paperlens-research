@@ -374,7 +374,11 @@ export function StarConstellation({
     if (x < 0 || y < 0 || x > width || y > height) continue;
     const r = radius(p) + (p.id === origin.id ? 10 : 4);
     const name = surname(p);
-    const year = (!narrow && height >= 280) || layout === 'time' || k > 1.25 || p.id === origin.id;
+    const duplicate =
+      narrow &&
+      ordered.some((other) => other.id !== p.id && surname(other).toLowerCase() === name.toLowerCase());
+    const year =
+      duplicate || (!narrow && height >= 280) || layout === 'time' || k > 1.25 || p.id === origin.id;
     const text = narrow && name.length > 10 && k <= 1.25 ? name.slice(0, 9) + '…' : name;
     const w = text.length * (narrow ? 3.6 : 4.1) + (year ? 22 : 4);
     const tx = Math.max(w + 3, Math.min(width - w - 3, x));

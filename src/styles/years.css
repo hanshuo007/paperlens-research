@@ -1,0 +1,38 @@
+.year-index {
+  display: grid;
+  grid-template-columns: minmax(0,1fr);
+  padding-block: var(--space-3) var(--space-4);
+  border-bottom: 1px solid var(--stroke);
+  font-variant-numeric: tabular-nums;
+}
+.year-caption { display: flex; align-items: center; gap: var(--space-4); min-height: var(--control-sm); font-size: var(--text-xs); }
+.year-caption strong { font-size: var(--text-sm); font-weight: 550; }
+.year-caption span { color: var(--brand); font: 500 var(--text-xs) var(--font-mono); }
+.year-caption small, .year-caption button { margin-left: auto; font-size: inherit; color: var(--muted); }
+.year-caption button { color: var(--brand); min-height: var(--control-sm); text-decoration: underline; text-underline-offset: var(--space-1); }
+.year-scale { display: flex; user-select: none; touch-action: pan-y pinch-zoom; }
+.year-scale button {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: var(--space-1);
+  grid-template-columns: minmax(0,1fr);
+  padding-block: var(--space-1);
+  position:relative;
+  cursor: crosshair;
+  transition: background .16s;
+  font: 400 var(--text-2xs)/var(--lh-snug) var(--font-mono);
+  color: var(--muted);
+}
+.year-scale svg { width: 100%; height: var(--space-10); color: var(--graph-y1); transition: color .16s; }
+.year-scale [data-marked=true] svg { color: var(--graph-y4); }
+.year-scale button[aria-pressed=true] { background: var(--brand-soft); color: var(--brand); }
+.year-scale button[aria-pressed=true] svg, .year-scale button:hover svg { color: var(--brand); }
+.year-scale button[aria-pressed=true]::after { content: ''; position: absolute; inset: auto 0 0; border-bottom: var(--space-05) solid currentColor; }
+@media (max-width: 599px) {
+  .year-index { padding-block: var(--space-1) var(--space-2); }
+  .year-scale svg { height: var(--space-8); }
+  .year-caption { gap: var(--space-2); }
+  .year-caption small { font-size: var(--text-2xs); }
+  .year-scale button:nth-child(even) span { visibility: hidden; }
+}

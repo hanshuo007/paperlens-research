@@ -367,3 +367,46 @@
   .index-entry-foot a, .index-graph > span { min-height: var(--control-md); }
   .index-preview { display: none; }
 }
+
+.index-topic { width: calc(var(--measure-rail) - var(--space-16)); }
+.index-topic select { width: 100%; text-overflow: ellipsis; }
+.index-topic select option { color: var(--ink); }
+.index-sources a, .index-open, .index-title a { white-space: nowrap; }
+.index-entry-body .index-original-title {
+  margin: 0 0 var(--space-15);
+  font: 460 var(--text-lg)/var(--lh-snug) var(--font-display);
+  letter-spacing: -.01em;
+  color: var(--ink-secondary);
+  overflow-wrap: anywhere;
+}
+.index-entry.has-digest h2 { font-size: var(--text-xl); line-height: var(--lh-snug); letter-spacing: 0; }
+.index-entry.has-digest .index-abstract { line-height: var(--lh-relaxed); }
+.index-jump { display:flex; align-items:center; gap: var(--space-2); }
+.index-jump select { color: var(--brand); border: 1px solid var(--stroke); border-radius: var(--radius-sm); background: var(--bg); min-height: var(--control-md); padding-inline: var(--space-2); cursor:pointer; }
+.index-jump span { color: var(--muted); }
+.topic-heading { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); padding-block: var(--space-4); border-bottom: 1px solid var(--stroke); }
+.topic-heading h2 { font: 560 var(--text-2xl)/var(--lh-snug) var(--font-display); margin: 0; }
+.topic-heading a { display: grid; place-items: center; width: var(--control-md); min-height: var(--control-md); color: var(--brand); }
+.index-subjects nav a { transition: color .2s, padding-left .2s; }
+.index-subjects nav a:hover { padding-left: var(--space-1); }
+.index-entry:hover .index-graph { color: var(--action-ink); }
+.index-results, .index-options { min-width: 0; }
+@media (max-width: 1023px) {
+  .index-toolbar, .index-options, .index-sources { gap: var(--space-3); }
+}
+@media (max-width: 839px) {
+  .index-title { min-width:0; }
+  .index-toolbar { gap: 0; }
+  .index-topic { width: var(--measure-finder); }
+}
+@media (max-width: 599px) {
+  .index-sources { font-size: var(--text-sm); gap: var(--space-3); }
+  .index-open { gap: var(--space-1); font-size: var(--text-xs); }
+  .index-options { gap: var(--space-2); }
+  .index-topic { width: 32%; }
+  .index-entry.has-digest h2 { font-size: var(--text-lg); }
+  .index-entry-body .index-original-title { font-size: var(--text-md); }
+  .index-header.with-views { column-gap: var(--space-1); }
+  .index-title a { margin-left: var(--space-2); }
+  .index-jump { gap: var(--space-1); }
+}

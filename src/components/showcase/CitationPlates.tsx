@@ -3,6 +3,7 @@ import { memo, useEffect, useMemo, useState } from 'react';
 import { DOMAINS } from '../../data/domains';
 import { buildHash } from '../../hooks/useHashRouter';
 import type { Paper } from '../../types/paper';
+import { periods, RelationPlate } from './RelationPlate';
 import { SavePaper } from '../SavePaper';
 import '../../styles/plates.css';
 
@@ -99,10 +100,25 @@ const Engraving = memo(function Engraving({ paper, selected }: { paper: Paper; s
   );
 });
 
-function Folio({ paper, number, selected }: { paper: Paper; number: number; selected: number }) {
+function Folio({
+  paper,
+  number,
+  selected,
+  atlas = false,
+}: {
+  paper: Paper;
+  number: number;
+  selected: number;
+  atlas?: boolean;
+}) {
   const year = years[selected];
   const count = year ? paper.history[year] : paper.cites;
-  const fullText = paper.pdfUrl && /^https?:\/\//i.test(paper.pdfUrl) ? paper.pdfUrl : null;
+  const fullText =
+    paper.digest && paper.doi
+      ? 'https://doi.org/' + paper.doi
+      : paper.pdfUrl && /^https?:\/\//i.test(paper.pdfUrl)
+        ? paper.pdfUrl
+        : null;
   return (
     <article className="folio">
       <div className="folio-head">
@@ -111,35 +127,48 @@ function Folio({ paper, number, selected }: { paper: Paper; number: number; sele
         <span>{paper.year}</span>
         <SavePaper compact paper={paper} />
       </div>
-      <div className="folio-figure">
-        <Engraving paper={paper} selected={selected} />
-      </div>
-      <div className="folio-stats">
-        <span>{year ? year + ' 年被引' : '累计被引'}</span>
-        <strong key={year ?? 'all'} className="anim-fade">
-          {Number(year) < paper.year ? '尚未发表' : (count?.toLocaleString() ?? '—')}
-        </strong>
-      </div>
+      {atlas ? (
+        <RelationPlate paper={paper} period={selected} />
+      ) : (
+        <>
+          <div className="folio-figure">
+            <Engraving paper={paper} selected={selected} />
+          </div>
+          <div className="folio-stats">
+            <span>{year ? year + ' 年被引' : '累计被引'}</span>
+            <strong key={year ?? 'all'} className="anim-fade">
+              {Number(year) < paper.year ? '尚未发表' : (count?.toLocaleString() ?? '—')}
+            </strong>
+          </div>
+        </>
+      )}
       <h2>
         <a
           href={buildHash({ page: 'paper', id: paper.id })}
-          aria-label={'打开星图 ' + paper.title}
+          aria-label={'打开星图 ' + (paper.digest ? paper.digest.titleZh + ' · ' : '') + paper.title}
+          title={paper.title}
           aria-keyshortcuts="ArrowUp ArrowDown ArrowLeft ArrowRight"
         >
-          {paper.title}
+          {paper.digest?.titleZh || paper.title}
         </a>
       </h2>
+      {paper.digest && (
+        <p className="folio-original" title={paper.title}>
+          {paper.title}
+        </p>
+      )}
       <p className="index-byline" title={paper.authors.join(', ')}>
         {paper.authors[0]}
         {paper.authors.length > 1 ? ' 等' : ''} · {paper.venue}
       </p>
       <div className="folio-foot">
         <a href={buildHash({ page: 'paper', id: paper.id, read: true })}>
-          <BookOpen size={14} /> 精读
+          <BookOpen size={14} /> {paper.digest ? '导读' : '精读'}
         </a>
         {fullText && (
           <a href={fullText} target="_blank" rel="noreferrer">
-            {/\.pdf\b|arxiv\.org\/pdf|\?pdf=/i.test(fullText) ? 'PDF' : '原文'} <ArrowUpRight size={13} />
+            {paper.digest ? 'DOI' : /\.pdf\b|arxiv\.org\/pdf|\?pdf=/i.test(fullText) ? 'PDF' : '原文'}{' '}
+            <ArrowUpRight size={13} />
           </a>
         )}
         <span>
@@ -150,7 +179,63 @@ function Folio({ paper, number, selected }: { paper: Paper; number: number; sele
   );
 }
 
-export function CitationPlates({ papers, offset }: { papers: Paper[]; offset: number }) {
+interface PlateProps {
+  papers: Paper[];
+  offset: number;
+  atlas?: boolean;
+}
+
+export function CitationPlates({ atlas, ...props }: PlateProps) {
+  return atlas ? <Relations {...props} /> : <AnnualPlates {...props} />;
+}
+
+function Relations({ papers, offset }: PlateProps) {
+  const [chosen, setChosen] = useState(0);
+  const [preview, setPreview] = useState<number>();
+  const active = preview ?? chosen;
+  return (
+    <>
+      <div className="folio-control">
+        <div className="folio-legend">
+          <strong>关联图版</strong>
+          <span>每点一篇，从顶部起按发表先后顺时针排列。</span>
+        </div>
+        <div
+          className="folio-years folio-periods"
+          role="group"
+          aria-label="与中心论文的发表年份比较"
+          onPointerLeave={() => setPreview(undefined)}
+          onKeyDown={() => setPreview(undefined)}
+        >
+          {periods.map((label, index) => (
+            <button
+              type="button"
+              key={label}
+              aria-pressed={chosen === index}
+              data-active={active === index}
+              onPointerEnter={(e) => {
+                if (e.pointerType === 'mouse') setPreview(index);
+              }}
+              onClick={() => {
+                setChosen(index);
+                setPreview(undefined);
+              }}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="folio-grid has-atlas">
+        {papers.map((paper, i) => (
+          <Folio key={paper.id} atlas paper={paper} number={offset + i + 1} selected={active} />
+        ))}
+      </div>
+    </>
+  );
+}
+
+function AnnualPlates({ papers, offset }: PlateProps) {
   const [selected, setSelected] = useState(noYear);
   const [preview, setPreview] = useState<number>();
   const [playing, setPlaying] = useState(false);

@@ -278,7 +278,7 @@ export function GraphTour({ origin, nodes, onClose, onLocate }: Props) {
     >
       <header className="tour-header">
         <strong>星图导览</strong>
-        <span>{origin.title}</span>
+        <span>{origin.digest?.titleZh || origin.title}</span>
         <button onClick={onClose} aria-label="退出导览" title="退出导览 (Esc)">
           <X size={21} />
         </button>
@@ -309,7 +309,15 @@ export function GraphTour({ origin, nodes, onClose, onLocate }: Props) {
               {meta ? chapters[meta.relation] : '中心论文'}
               <span>{current.year}</span>
             </div>
-            <h1 className={current.title.length > 38 ? 'tour-long' : undefined}>{current.title}</h1>
+            <h1
+              className={
+                (current.digest?.titleZh.length ?? current.title.length) > (current.digest ? 10 : 38)
+                  ? 'tour-long'
+                  : undefined
+              }
+            >
+              {current.digest?.titleZh || current.title}
+            </h1>
             <p className="tour-author">
               {current.authors.slice(0, 2).join(', ')}
               {current.authors.length > 2 ? ' 等' : ''}
@@ -323,7 +331,7 @@ export function GraphTour({ origin, nodes, onClose, onLocate }: Props) {
               图中定位
             </button>
             <a href={buildHash({ page: 'paper', id: current.id, read: true })}>
-              {current.source === 'curated' ? '精读' : '摘要'}
+              {current.digest ? '导读' : current.source === 'curated' ? '精读' : '摘要'}
               <ArrowRight size={15} />
             </a>
             <SavePaper paper={current} />

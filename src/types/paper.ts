@@ -105,6 +105,12 @@ export interface RawPaper {
   level: Difficulty;
   pages: number;
   brief: string;
+  digest?: {
+    titleZh: string;
+    question: string;
+    references: string[];
+    topics: string[];
+  };
   code?: string;
   openAlexId?: string;
   doi?: string;

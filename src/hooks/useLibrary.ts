@@ -82,6 +82,7 @@ function restore(value: unknown): Paper | undefined {
     cites < 0
   )
     return;
+  if (catalog.has(id.toLowerCase())) return catalog.get(id.toLowerCase());
   // Reconstruct an external record with safe defaults, ignoring any extra persisted fields.
   const brief = typeof record.brief === 'string' ? record.brief : '';
   return hydratePaper({
